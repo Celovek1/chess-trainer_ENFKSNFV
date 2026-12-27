@@ -84,6 +84,7 @@ const FILES = [
  "js/sound.js",
  "js/srs.js",
  "js/steps.js",
+ "js/summary.js",
  "js/variations.js",
  "vendor/chess.js",
  "vendor/chessground.base.css",
