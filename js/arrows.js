@@ -21,7 +21,8 @@ const byId = (list, id) => [...list].find((t) => t.identifier === id);
 export function userArrows(element) {
   let ground, fen, saved = [], leftClick = false;
   let lastKey, lastTime = 0, lastTouch = 0;
-  // На сенсорном экране первый палец держит пустое поле, второй рисует от него стрелку.
+  // На сенсорном экране палец на пустом поле включает рисование,
+  // второй палец рисует стрелку от любого поля, в том числе занятого фигурой.
   let hold, drawing;
   const blocked = new Set(); // лишние пальцы, события которых не пускаем на доску
 
@@ -88,10 +89,16 @@ export function userArrows(element) {
           for (const t of e.changedTouches) {
             if (t.identifier !== second.identifier) blocked.add(t.identifier);
           }
-          drawing = { id: second.identifier, orig: hold.key, dest: undefined };
           lastKey = null; // это не второе нажатие для очистки стрелок
-          block(e);
-          updateDraw(second);
+          const orig = keyAt(second);
+          if (orig) {
+            drawing = { id: second.identifier, orig, dest: undefined };
+            block(e);
+            updateDraw(second);
+          } else {
+            blocked.add(second.identifier);
+            block(e);
+          }
           return;
         }
         if (e.changedTouches.length) {
