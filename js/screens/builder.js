@@ -2,6 +2,7 @@
 import * as db from '../db.js';
 import { loadOpenings, popularMoves } from '../openings.js';
 import { Chess } from '../../vendor/chess.js';
+import { analyse, drawBar, BAR } from '../engine.js';
 import { key, createTrainBoard } from './common.js';
 
 export async function showBuilder(screen, isActive, id, setHeader) {
@@ -16,7 +17,7 @@ export async function showBuilder(screen, isActive, id, setHeader) {
     lessons.push(mine);
   }
 
-  screen.innerHTML = `<p class="status line"></p><div class="board"></div>
+  screen.innerHTML = `<p class="status line"></p>${BAR}<div class="board"></div>
     <p class="status main"></p><p class="moves"></p><div class="pad">
     <div class="options"></div>
     <div class="pair"><button class="btn back">Назад</button><button class="btn start">Сначала</button></div>
@@ -62,14 +63,26 @@ export async function showBuilder(screen, isActive, id, setHeader) {
 
     const saved = new Set(lessons.flatMap((l) => l.positions[key(game)] ?? []));
     const known = openings.get(history.join(' '))?.next ?? new Map();
+    let best = '', popularNow = [], noteNow = '';
     const draw = (popular, note = '') => {
+      popularNow = popular;
+      noteNow = note;
       const share = new Map(popular.map((m) => [m.san, m.share]));
-      const sans = [...new Set([...saved, ...share.keys(), ...known.keys()])].slice(0, 8);
+      const sans = [...new Set([...(best ? [best] : []), ...saved, ...share.keys(), ...known.keys()])].slice(0, 8);
       options.innerHTML = note + sans.map((san) => `<button class="btn option" data-san="${san}">
-        <b>${saved.has(san) ? '✓ ' : ''}${san}${share.has(san) ? ` · ${share.get(san)}%` : ''}</b>
+        <b>${san === best ? '★ ' : ''}${saved.has(san) ? '✓ ' : ''}${san}${share.has(san) ? ` · ${share.get(san)}%` : ''}</b>
         <small>${known.get(san) ?? ''}</small></button>`).join('');
     };
     draw([]);
+    if (!game.isGameOver()) {
+      analyse(fen).then(({ best: uci, cp }) => {
+        if (!isActive() || game.fen() !== fen) return;
+        best = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
+        drawBar(screen.querySelector('.evalbar'), cp);
+        board.show(game, 'any', { silent: true, shapes: [`B${uci}`] });
+        draw(popularNow, noteNow);
+      }).catch((error) => { if (isActive()) screen.querySelector('.evalbar b').textContent = 'нет Stockfish'; console.warn(error); });
+    }
     try {
       const popular = await popularMoves(fen);
       if (popular.length && isActive() && game.fen() === fen) draw(popular);

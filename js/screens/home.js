@@ -98,6 +98,7 @@ export async function showToday(screen, isActive) {
       : '<p class="panel">Линий к повторению нет. Новые появятся после уроков.</p>'}
     ${hard ? `<a class="btn" href="#drill/hard">Трудные линии: ${hard}</a>` : ''}
     ${courses.length ? `<h2>Мои курсы</h2>${courseCards(courses, lines)}` : ''}
+    <a class="btn" href="#bot">Играть с компьютером</a>
     <a class="btn" href="#games">Разобрать мои партии</a>
     <h2>Позиции</h2>
     ${list.filter((r) => r.due).map((r) =>

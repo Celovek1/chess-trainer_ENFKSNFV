@@ -137,3 +137,7 @@ textarea { display:block; width:100%; padding:8px; background:var(--panel); colo
 .bars span { flex:1; } .bars b { display:block; } .bars i { display:block; min-height:2px; background:#629924; }
 .comment { white-space:pre-line; }
 .row2[hidden] { display:none; }
+.evalbar { position:relative; height:20px; background:#403d39; margin:4px 0; }
+.evalbar i { display:block; height:100%; background:#eee; transition:width .3s; }
+.evalbar b { position:absolute; inset:0; font-size:13px; line-height:20px; text-align:center; color:#fff; text-shadow:0 0 3px #000, 0 0 3px #000; }
+.mv { border:0; background:var(--panel); color:inherit; font:inherit; padding:6px 8px; margin:2px; border-radius:6px; }
