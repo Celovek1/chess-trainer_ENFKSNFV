@@ -2,6 +2,7 @@
 import * as db from '../db.js';
 import { allLines, dueLines, hardLines, dailyStats, practiceLines, learnedLines, countSelect } from '../linestore.js';
 import { buildSteps, stepDone } from '../steps.js';
+import { calendar } from '../calendar.js';
 import { prefs } from '../prefs.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g,
@@ -97,6 +98,7 @@ export async function showToday(screen, isActive) {
       : '<p class="panel">Линий к повторению нет. Новые появятся после уроков.</p>'}
     ${hard ? `<a class="btn" href="#drill/hard">Трудные линии: ${hard}</a>` : ''}
     ${courses.length ? `<h2>Мои курсы</h2>${courseCards(courses, lines)}` : ''}
+    <a class="btn" href="#games">Разобрать мои партии</a>
     <h2>Позиции</h2>
     ${list.filter((r) => r.due).map((r) =>
       `<a class="btn" href="#review/${r.id}">${esc(r.name)}: ${r.due}</a>`).join('')
@@ -108,7 +110,8 @@ export async function showToday(screen, isActive) {
 
 export async function showStatsList(screen, isActive) {
   const [list, lines, courses] = await Promise.all([loadSummaries(), allLines(), db.getCourses()]);
+  const history = await calendar(courses);
   if (!isActive()) return;
-  screen.innerHTML = `<div class="pad">${courseCards(courses, lines)}${list.map((r) => card(r, `stats/${r.id}`)).join('')}
+  screen.innerHTML = `<div class="pad">${history}${courseCards(courses, lines)}${list.map((r) => card(r, `stats/${r.id}`)).join('')}
     ${courses.length || list.length ? '' : '<p>Статистика появится после создания курса или репертуара.</p>'}</div>`;
 }

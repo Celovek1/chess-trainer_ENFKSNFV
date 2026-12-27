@@ -27,7 +27,7 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
   screen.innerHTML = `<progress class="total" max="${queue.length}"></progress>
     <p class="status line"></p><div class="board"></div>
     <p class="status main" aria-live="polite"></p><p class="status comment"></p>
-    <div class="pad"><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button></div>`;
+    <div class="pad"><button class="btn note" hidden>Комментарий</button><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button></div>`;
   const [bar, lineText, status, comment, hintButton, next] =
     ['.total', '.line', '.main', '.comment', '.hint', '.next'].map((s) => screen.querySelector(s));
   const board = createTrainBoard(screen, course.color, onMove);
@@ -44,13 +44,27 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     turn();
   }
 
+  let after; // позиция после нужного хода: её комментарий объясняет ход
+  const note = screen.querySelector('.note');
+  const explain = (fen) => { comment.textContent = lesson.comments[fen] ?? ''; };
+  note.onclick = () => {
+    const fen = ply === lesson.lines[queue[index].i].moves.length ? key(game) : after;
+    const text = prompt('Комментарий к ходу', lesson.comments[fen] ?? '');
+    if (text === null) return;
+    lesson.comments[fen] = text.trim();
+    db.saveCourse(course);
+    explain(fen);
+  };
+
   function turn() {
     const line = lesson.lines[queue[index].i];
     comment.textContent = queue[index].show ? lesson.comments[key(game)] ?? '' : '';
+    note.hidden = !queue[index].show;
     hintButton.hidden = true;
     if (ply === line.moves.length) return endLine();
     const probe = new Chess(game.fen());
     const { from, to, promotion, san } = probe.move(line.moves[ply]);
+    after = key(probe);
     move = { from, to, promotion, san };
     const mine = (game.turn() === 'w' ? 'white' : 'black') === course.color;
     level = mine && queue[index].show ? 2 : 0;
@@ -76,6 +90,8 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     clean = false;
     play('error');
     level = Math.min(level + 1, 2);
+    note.hidden = false;
+    explain(after);
     board.show(game, true, { moves: [move], level });
     status.textContent = level === 1 ? 'Ошибка. Ходит подсвеченная фигура.' : `Ошибка. Нужен ход ${move.san}.`;
   }
@@ -92,6 +108,8 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     const line = lesson.lines[i];
     board.show(game, false, { shapes: lesson.arrows?.[key(game)] ?? [] });
     const last = index === queue.length - 1;
+    note.hidden = false;
+    explain(key(game));
     if (!show) {
       if (!clean) bad.push({ i, show: false });
       // повтор ошибок — только тренировка: линия всё равно вернётся по сроку
@@ -100,7 +118,10 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     if (last) {
       bar.value = queue.length;
       if (!retry) {
-        step.fresh.forEach((n) => { lesson.lines[n][flag(step)] = true; });
+        step.fresh.forEach((n) => {
+          if (step.type === 'learn' && !lesson.lines[n].learned) lesson.lines[n].learnedAt = Date.now();
+          lesson.lines[n][flag(step)] = true;
+        });
         await db.saveCourse(course);
       }
     }

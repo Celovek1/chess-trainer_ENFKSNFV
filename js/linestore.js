@@ -1,4 +1,5 @@
 // Повторение целыми линиями: все линии из репертуаров и курсов и их прогресс.
+import { lineNames } from './names.js';
 import * as db from './db.js';
 import { review } from './srs.js';
 import { prefs } from './prefs.js';
@@ -9,9 +10,9 @@ export async function allLines() {
   const [{ Chess }, { buildLines }, { buildGraph, key }] = await Promise.all([
     import('../vendor/chess.js'), import('./variations.js'), import('./screens/common.js')]);
   const lines = new Map();
-  const add = (source, color, start, moves, title, passed = false, shapes = []) => {
+  const add = (source, color, start, moves, title, passed = false, shapes = [], comments) => {
     const id = lineKey(source, start, moves);
-    lines.set(id, { key: id, color, start, moves, title, passed, shapes });
+    lines.set(id, { key: id, color, start, moves, title, passed, shapes, comments });
   };
   for (const r of await db.getRepertoires()) {
     for (const l of await db.getLessons(r.id)) {
@@ -21,11 +22,12 @@ export async function allLines() {
   }
   for (const c of await db.getCourses()) {
     for (const lesson of c.chapters.flatMap((ch) => ch.lessons)) {
+      const names = await lineNames(lesson.lines);
       lesson.lines.forEach((l, i) => {
         const game = new Chess(l.start);
         l.moves.forEach((san) => game.move(san));
-        add(`c${c.id}`, c.color, l.start, l.moves, `${lesson.title} · ${l.name || `линия ${i + 1}`}`,
-          l.learned, lesson.arrows?.[game.fen().split(' ').slice(0, 4).join(' ')]);
+        add(`c${c.id}`, c.color, l.start, l.moves, `${lesson.title} · ${names[i]}`,
+          l.learned, lesson.arrows?.[game.fen().split(' ').slice(0, 4).join(' ')], lesson.comments);
       });
     }
   }
@@ -83,3 +85,14 @@ export const courseLines = (lines, id, count) =>
 export const countSelect = (total) => `<label>Количество линий<select class="count">
   ${[5, 10, 20, 30].filter((n) => n < total).map((n) => `<option>${n}</option>`).join('')}
   <option value="${total}">Все (${total})</option></select></label>`;
+
+export async function setComment(line, fen, text) {
+  const course = await db.getCourse(Number(line.key.split('|')[0].slice(1)));
+  for (const lesson of course.chapters.flatMap((ch) => ch.lessons)) {
+    if (lesson.lines.some((l) => l.start === line.start && l.moves.join() === line.moves.join())) {
+      lesson.comments[fen] = text;
+      line.comments[fen] = text;
+    }
+  }
+  await db.saveCourse(course);
+}

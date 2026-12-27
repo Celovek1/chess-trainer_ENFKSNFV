@@ -1,4 +1,5 @@
 // Курсы: курс → глава → урок. Здесь же редактор.
+import { lineNames } from '../names.js';
 import * as db from '../db.js';
 import { buildSteps, stepDone } from '../steps.js';
 import { gear, openMenu } from '../menu.js';
@@ -162,6 +163,8 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
   const save = async () => { await db.saveCourse(course); redraw(); };
   const steps = buildSteps(lesson.lines.length);
   const now = steps.findIndex((s) => !stepDone(lesson, s));
+  const names = await lineNames(lesson.lines);
+  if (!isActive()) return;
   screen.innerHTML = `<div class="pad">
     ${steps.map((s, i) => {
       const state = stepDone(lesson, s) ? 'done' : i === now ? 'now' : 'lock';
@@ -170,11 +173,17 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
         : `<a class="step ${state}" href="#play/${id}/${c}/${n}/${i}">${inner}</a>`;
     }).join('') || '<p>Добавьте линии из PGN.</p>'}
     <div class="head"><h2>Линии</h2>${gear('data-do="lessonMenu"')}</div>
-    ${lesson.lines.map((l, i) => `<div class="row2"><div class="panel item"><b>${esc(l.name || `Линия ${i + 1}`)}</b>
+    <a class="btn" href="#add/${id}/${c}/${n}">Добавить линию на доске</a>
+    <input class="search" placeholder="Поиск: дебют или ход">
+    ${lesson.lines.map((l, i) => `<div class="row2 found"><div class="panel item"><b>${esc(names[i])}</b>
       <small>${esc(l.moves.join(' '))}</small></div>${gear(`data-do="line" data-i="${i}"`)}</div>`).join('')}
     <label>Вставьте PGN<textarea rows="4"></textarea></label>
     <label>или выберите файл<input type="file" accept=".pgn"></label>
     ${button('add', 'Добавить линии', 'primary')}</div>`;
+  screen.querySelector('.search').oninput = (e) => {
+    const query = e.target.value.trim().toLowerCase();
+    for (const row of screen.querySelectorAll('.found')) row.hidden = !row.textContent.toLowerCase().includes(query);
+  };
   screen.querySelector('[type=file]').onchange = async (e) => {
     screen.querySelector('textarea').value = await e.target.files[0].text();
   };

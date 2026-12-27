@@ -1,5 +1,5 @@
 // Тренировка целых линий: по сроку («due») или трудных («hard»).
-import { allLines, dueLines, hardLines, recordLine, practiceLines, courseLines } from '../linestore.js';
+import { allLines, dueLines, hardLines, recordLine, practiceLines, courseLines, setComment } from '../linestore.js';
 import { showSummary } from '../summary.js';
 import { play } from '../sound.js';
 import { Chess } from '../../vendor/chess.js';
@@ -8,18 +8,20 @@ import { createTrainBoard, sameMove, movesByPosition, key } from './common.js';
 export async function showLineReview(screen, isActive, mode, count, courseId, setHeader) {
   const all = await allLines();
   if (!isActive()) return;
-  const back = { n: 'practice', c: `course/${courseId}` }[mode] ?? '';
+  const back = { n: 'practice', g: 'games', c: `course/${courseId}` }[mode] ?? '';
   setHeader(mode === 'hard' ? 'Трудные линии' : 'Повторение линий', back);
   let queue = mode === 'n' ? practiceLines(all, Number(count))
     : mode === 'c' ? courseLines(all, courseId, Number(count))
+    : mode === 'g' ? all.filter((l) => l.key.startsWith(`c${courseId}|`)
+      && movesByPosition([l]).has(sessionStorage.getItem('fen')))
     : (mode === 'hard' ? hardLines : dueLines)(all);
   if (!queue.length) {
     screen.innerHTML = '<p class="pad">Сейчас таких линий нет.</p>';
     return;
   }
   screen.innerHTML = `<p class="status line"></p><div class="board"></div>
-    <p class="status main" aria-live="polite"></p>
-    <div class="pad"><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button><a class="btn" href="#${back}">Выйти</a></div>`;
+    <p class="status main" aria-live="polite"></p><p class="status comment"></p>
+    <div class="pad"><button class="btn note" hidden>Комментарий</button><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button><a class="btn" href="#${back}">Выйти</a></div>`;
   const [lineText, status, hintButton, next] =
     ['.line', '.main', '.hint', '.next'].map((s) => screen.querySelector(s));
   const source = (line) => line.key.split('|')[0];
@@ -41,8 +43,25 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
     turn();
   }
 
+  const [comment, note] = ['.comment', '.note'].map((s) => screen.querySelector(s));
+  // позиция, комментарий к которой сейчас уместен
+  let shown;
+  const explain = (fen) => {
+    shown = fen;
+    comment.textContent = queue[index].comments?.[fen] ?? '';
+    note.hidden = !queue[index].comments;
+  };
+  note.onclick = async () => {
+    const text = prompt('Комментарий к ходу', queue[index].comments[shown] ?? '');
+    if (text === null) return;
+    await setComment(queue[index], shown, text.trim());
+    explain(shown);
+  };
+
   function turn() {
     const line = queue[index];
+    comment.textContent = '';
+    note.hidden = true;
     hintButton.hidden = true;
     if (ply === line.moves.length) return endLine();
     const { from, to, promotion, san } = new Chess(game.fen()).move(line.moves[ply]);
@@ -64,6 +83,9 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
   function showHint(prefix = '') {
     clean = false;
     level = Math.min(level + 1, 2);
+    const probe = new Chess(game.fen());
+    probe.move(move.san);
+    explain(key(probe));
     board.show(game, true, { moves: [move], level });
     status.textContent = prefix + (level === 1 ? 'Ходит подсвеченная фигура.' : `Нужен ход ${move.san}.`);
   }
@@ -80,6 +102,7 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
   }
 
   async function endLine() {
+    explain(key(game));
     board.show(game, false, { shapes: queue[index].shapes });
     const last = index === queue.length - 1;
     status.textContent = clean ? 'Линия пройдена без ошибок!' : 'Пройдена с ошибками.';

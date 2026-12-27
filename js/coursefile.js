@@ -5,7 +5,7 @@ function clearProgress(course) {
   for (const lesson of course.chapters.flatMap((c) => c.lessons)) {
     delete lesson.done;
     delete lesson.playedAt;
-    lesson.lines.forEach((l) => { delete l.learned; delete l.practiced; });
+    lesson.lines.forEach((l) => { delete l.learned; delete l.practiced; delete l.learnedAt; });
   }
 }
 
@@ -39,8 +39,8 @@ export async function importCourse(file) {
     const id = (l) => l.start + l.moves.join(' ');
     const before = new Map(old.chapters.flatMap((c) => c.lessons).flatMap((l) => l.lines).map((l) => [id(l), l]));
     for (const line of course.chapters.flatMap((c) => c.lessons).flatMap((l) => l.lines)) {
-      const { learned, practiced } = before.get(id(line)) ?? {};
-      Object.assign(line, { learned, practiced });
+      const { learned, practiced, learnedAt } = before.get(id(line)) ?? {};
+      Object.assign(line, { learned, practiced, learnedAt });
     }
   }
   return db.saveCourse(course);

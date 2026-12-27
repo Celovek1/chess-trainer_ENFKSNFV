@@ -130,3 +130,10 @@ textarea { display:block; width:100%; padding:8px; background:var(--panel); colo
 .legend.good::before { color:#629924; }
 .legend.bad::before { color:#c9503f; }
 .cg-wrap[hidden] { display:none; }
+.cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-bottom:12px; }
+.cal i { font-style:normal; font-size:13px; text-align:center; padding:8px 0; border-radius:6px; background:var(--panel); }
+.cal .part { background:#3f5229; } .cal .full { background:#629924; color:#fff; } .cal .future { opacity:.3; }
+.bars { display:flex; align-items:flex-end; gap:8px; margin-bottom:16px; text-align:center; }
+.bars span { flex:1; } .bars b { display:block; } .bars i { display:block; min-height:2px; background:#629924; }
+.comment { white-space:pre-line; }
+.row2[hidden] { display:none; }
