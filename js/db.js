@@ -1,3 +1,4 @@
+import { buildSteps, flag } from './steps.js';
 // Всё, что связано с базой IndexedDB.
 let dbPromise;
 
@@ -197,7 +198,13 @@ function fixCourse(course) {
       if (!lesson.comments || typeof lesson.comments !== 'object' || Array.isArray(lesson.comments)) {
         lesson.comments = {};
       }
-      if (!Number.isFinite(lesson.done)) lesson.done = 0;
+      // старый формат хранил только число пройденных шагов
+      if (lesson.done > 0) {
+        for (const step of buildSteps(lesson.lines.length).slice(0, lesson.done)) {
+          for (const i of step.fresh) lesson.lines[i][flag(step)] = true;
+        }
+      }
+      delete lesson.done;
     }
   }
   return course;

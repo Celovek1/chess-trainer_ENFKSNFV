@@ -120,3 +120,13 @@ textarea { display:block; width:100%; padding:8px; background:var(--panel); colo
 
 .option { display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; }
 .option small { color:var(--dim); text-align:right; }
+
+.summary { text-align:center; }
+.pie { display:flex; align-items:center; justify-content:center; width:200px; height:200px; margin:16px auto;
+  border-radius:50%; background:conic-gradient(#629924 var(--good), #c9503f 0); }
+.pie b { display:flex; align-items:center; justify-content:center; width:136px; height:136px;
+  border-radius:50%; background:var(--bg); font-size:24px; }
+.legend::before { content:"● "; }
+.legend.good::before { color:#629924; }
+.legend.bad::before { color:#c9503f; }
+.cg-wrap[hidden] { display:none; }

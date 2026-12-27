@@ -48,7 +48,7 @@ export function createTrainBoard(screen, color, onMove) {
   });
 
   // hint: { moves, level }; 1 — подсветить фигуру, 2 — ещё и стрелка; silent — без звука хода
-  function show(next, canMove, { moves = [], level = 0, square = true, silent = false } = {}) {
+  function show(next, canMove, { moves = [], level = 0, square = true, silent = false, shapes = [] } = {}) {
     game = next;
     const turn = game.turn() === 'w' ? 'white' : 'black';
     const last = game.history({ verbose: true }).at(-1);
@@ -68,7 +68,12 @@ export function createTrainBoard(screen, color, onMove) {
       movable: { color: canMove ? (canMove === 'any' ? turn : color) : undefined, dests },
     });
     arrows.sync(ground, game.fen());
-    ground.setAutoShapes(level > 1 ? moves.map((m) => ({ orig: m.from, dest: m.to, brush: `h-${prefs.arrow}` })) : []);
+    const colors = { G: 'green', R: 'red', Y: 'yellow', B: 'blue' };
+    ground.setAutoShapes([
+      ...(level > 1 ? moves.map((m) => ({ orig: m.from, dest: m.to, brush: `h-${prefs.arrow}` })) : []),
+      // стрелки и кружки из PGN
+      ...shapes.map((s) => ({ orig: s.slice(1, 3), dest: s.slice(3, 5) || undefined, brush: `h-${colors[s[0]]}` })),
+    ]);
   }
 
   return { show, destroy: () => ground.destroy() };
@@ -82,4 +87,18 @@ export function saveAnswer(progress, record, isCorrect, mistake) {
   progress.set(updated.fen, updated);
   db.saveProgress(updated, isCorrect ? null : { ...mistake, time: Date.now() })
     .catch(() => alert('Не удалось сохранить прогресс.'));
+}
+
+// позиция -> все ходы, которые встречаются в ней в этих линиях
+export function movesByPosition(lines) {
+  const map = new Map();
+  for (const { start, moves } of lines) {
+    const game = new Chess(start);
+    for (const san of moves) {
+      const fen = key(game);
+      if (!map.has(fen)) map.set(fen, new Set());
+      map.get(fen).add(game.move(san).san);
+    }
+  }
+  return map;
 }

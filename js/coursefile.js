@@ -1,9 +1,17 @@
 // Обмен курсами: в файле только содержимое курса, без вашего прогресса.
 import * as db from './db.js';
 
+function clearProgress(course) {
+  for (const lesson of course.chapters.flatMap((c) => c.lessons)) {
+    delete lesson.done;
+    delete lesson.playedAt;
+    lesson.lines.forEach((l) => { delete l.learned; delete l.practiced; });
+  }
+}
+
 export function exportCourse(course) {
   const { id, ...data } = structuredClone(course);
-  data.chapters.forEach((ch) => ch.lessons.forEach((l) => { l.done = 0; }));
+  clearProgress(data);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(
     new Blob([JSON.stringify({ app: 'chess-trainer-course', course: data })]));
@@ -20,20 +28,19 @@ export async function importCourse(file) {
     throw new Error('Это не файл курса.');
   }
   const { id, ...course } = data.course;
-  course.chapters.forEach((ch) => ch.lessons.forEach((l) => { l.done = 0; l.comments ??= {}; }));
+  clearProgress(course);
+  course.chapters.forEach((ch) => ch.lessons.forEach((l) => { l.comments ??= {}; }));
 
   const old = (await db.getCourses()).find((c) => c.name === course.name && c.color === course.color);
   if (old && confirm(`Курс «${course.name}» уже есть. Обновить его, сохранив прогресс?\n`
     + 'ОК — обновить, Отмена — добавить как копию.')) {
     course.id = old.id;
-    // у неизменившихся уроков оставляем пройденные шаги
-    for (const chapter of course.chapters) {
-      const oldChapter = old.chapters.find((c) => c.title === chapter.title);
-      for (const lesson of chapter.lessons) {
-        const before = oldChapter?.lessons.find((l) => l.title === lesson.title);
-        const moves = (l) => JSON.stringify(l.lines.map((x) => [x.start, x.moves]));
-        if (before && moves(before) === moves(lesson)) lesson.done = before.done;
-      }
+    // отметки переносим на те же самые линии
+    const id = (l) => l.start + l.moves.join(' ');
+    const before = new Map(old.chapters.flatMap((c) => c.lessons).flatMap((l) => l.lines).map((l) => [id(l), l]));
+    for (const line of course.chapters.flatMap((c) => c.lessons).flatMap((l) => l.lines)) {
+      const { learned, practiced } = before.get(id(line)) ?? {};
+      Object.assign(line, { learned, practiced });
     }
   }
   return db.saveCourse(course);

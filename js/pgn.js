@@ -20,7 +20,12 @@ export function parsePgn(text) {
       continue;
     }
     if (t[0] === '{' && game && node !== game.root) {
-      node.comment = t.slice(1, -1).replace(/\[%[^\]]*\]/g, '').trim();
+      for (const [, list] of t.matchAll(/\[%c[as]l\s+([^\]]*)\]/g)) {
+        (node.shapes ??= []).push(...list.split(',').map((s) => s.trim())
+          .filter((s) => /^[GRYB]([a-h][1-8]){1,2}$/.test(s)));
+      }
+      const text = t.slice(1, -1).replace(/\[%[^\]]*\]/g, '').trim();
+      if (text) node.comment = text;
     }
     if (/^(\{|;|\$|\d+\.)/.test(t)) continue; // комментарии, значки, номера
     if (!game) start();
@@ -68,6 +73,7 @@ export function buildLessons(text, Chess) {
     const startFen = game.fen();
     const positions = {};
     const comments = {};
+    const arrows = {};
     const walk = (node) => {
       const fen = game.fen().split(' ').slice(0, 4).join(' '); // без счётчиков
       for (const child of node.children) {
@@ -80,12 +86,13 @@ export function buildLessons(text, Chess) {
         positions[fen] ??= [];
         if (!positions[fen].includes(move.san)) positions[fen].push(move.san);
         if (child.comment) comments[game.fen().split(' ').slice(0, 4).join(' ')] = child.comment;
+        if (child.shapes) arrows[game.fen().split(' ').slice(0, 4).join(' ')] = child.shapes;
         walk(child);
         game.undo();
       }
     };
     walk(root);
-    if (Object.keys(positions).length) lessons.push({ title, startFen, positions, comments });
+    if (Object.keys(positions).length) lessons.push({ title, startFen, positions, comments, arrows });
   });
   return { lessons, warnings };
 }

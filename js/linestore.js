@@ -2,7 +2,6 @@
 import * as db from './db.js';
 import { review } from './srs.js';
 import { prefs } from './prefs.js';
-import { buildSteps } from './steps.js';
 
 export const lineKey = (source, start, moves) => `${source}|${start}|${moves.join(' ')}`;
 
@@ -10,9 +9,9 @@ export async function allLines() {
   const [{ Chess }, { buildLines }, { buildGraph, key }] = await Promise.all([
     import('../vendor/chess.js'), import('./variations.js'), import('./screens/common.js')]);
   const lines = new Map();
-  const add = (source, color, start, moves, title, passed = false) => {
+  const add = (source, color, start, moves, title, passed = false, shapes = []) => {
     const id = lineKey(source, start, moves);
-    lines.set(id, { key: id, color, start, moves, title, passed });
+    lines.set(id, { key: id, color, start, moves, title, passed, shapes });
   };
   for (const r of await db.getRepertoires()) {
     for (const l of await db.getLessons(r.id)) {
@@ -22,11 +21,12 @@ export async function allLines() {
   }
   for (const c of await db.getCourses()) {
     for (const lesson of c.chapters.flatMap((ch) => ch.lessons)) {
-      // линии из уже пройденных шагов «изучить»
-      const passed = new Set(buildSteps(lesson.lines.length).slice(0, lesson.done)
-        .filter((s) => s.type === 'learn').flatMap((s) => s.lines));
-      lesson.lines.forEach((l, i) => add(`c${c.id}`, c.color, l.start, l.moves,
-        `${lesson.title} · ${l.name || `линия ${i + 1}`}`, passed.has(i)));
+      lesson.lines.forEach((l, i) => {
+        const game = new Chess(l.start);
+        l.moves.forEach((san) => game.move(san));
+        add(`c${c.id}`, c.color, l.start, l.moves, `${lesson.title} · ${l.name || `линия ${i + 1}`}`,
+          l.learned, lesson.arrows?.[game.fen().split(' ').slice(0, 4).join(' ')]);
+      });
     }
   }
   const records = new Map((await db.getLineRecords()).map((r) => [r.key, r]));

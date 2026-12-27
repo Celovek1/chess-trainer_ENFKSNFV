@@ -1,15 +1,16 @@
 // Тренировка целых линий: по сроку («due») или трудных («hard»).
 import { allLines, dueLines, hardLines, recordLine, practiceLines, courseLines } from '../linestore.js';
+import { showSummary } from '../summary.js';
 import { play } from '../sound.js';
 import { Chess } from '../../vendor/chess.js';
-import { createTrainBoard, sameMove } from './common.js';
+import { createTrainBoard, sameMove, movesByPosition, key } from './common.js';
 
 export async function showLineReview(screen, isActive, mode, count, courseId, setHeader) {
   const all = await allLines();
   if (!isActive()) return;
   const back = { n: 'practice', c: `course/${courseId}` }[mode] ?? '';
   setHeader(mode === 'hard' ? 'Трудные линии' : 'Повторение линий', back);
-  const queue = mode === 'n' ? practiceLines(all, Number(count))
+  let queue = mode === 'n' ? practiceLines(all, Number(count))
     : mode === 'c' ? courseLines(all, courseId, Number(count))
     : (mode === 'hard' ? hardLines : dueLines)(all);
   if (!queue.length) {
@@ -21,6 +22,10 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
     <div class="pad"><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button><a class="btn" href="#${back}">Выйти</a></div>`;
   const [lineText, status, hintButton, next] =
     ['.line', '.main', '.hint', '.next'].map((s) => screen.querySelector(s));
+  const source = (line) => line.key.split('|')[0];
+  const others = new Map([...new Set(queue.map(source))]
+    .map((s) => [s, movesByPosition(all.filter((l) => source(l) === s))]));
+  let retry = false, bad = [];
   let index = 0, board, game, move, ply, level, clean, saved, timer;
 
   function startLine() {
@@ -65,22 +70,33 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
 
   function onMove(played) {
     if (sameMove(played, move)) return advance();
+    if (others.get(source(queue[index])).get(key(game))?.has(played.san)) {
+      board.show(game, true, { moves: [move], level: 2 });
+      status.textContent = `Это ход из другой линии. Здесь нужен ${move.san}.`;
+      return;
+    }
     play('error');
     showHint('Ошибка. ');
   }
 
   async function endLine() {
-    board.show(game, false);
+    board.show(game, false, { shapes: queue[index].shapes });
     const last = index === queue.length - 1;
-    status.textContent = clean ? 'Линия пройдена без ошибок!' : 'Пройдена с ошибками: вернётся на повторение.';
+    status.textContent = clean ? 'Линия пройдена без ошибок!' : 'Пройдена с ошибками.';
     saved = true;
-    await recordLine(queue[index].key, clean);
-    next.textContent = last ? 'Готово' : 'Следующая линия';
+    if (!clean) bad.push(queue[index]);
+    if (!retry) await recordLine(queue[index].key, clean);
+    next.textContent = last ? 'Результат' : 'Следующая линия';
     next.hidden = false;
     next.onclick = () => {
-      if (last) return void (location.hash = back);
-      index++;
-      startLine();
+      if (!last) { index++; return startLine(); }
+      showSummary(screen, queue.length, bad.length, () => {
+        queue = bad;
+        bad = [];
+        index = 0;
+        retry = true;
+        startLine();
+      }, 'Готово', () => { location.hash = back; });
     };
   }
 
@@ -88,7 +104,7 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
   startLine();
   return () => {
     // вышли посреди линии после ошибки: ошибку запоминаем, в цель не считаем
-    if (!clean && !saved) recordLine(queue[index].key, false, false);
+    if (!clean && !saved && !retry) recordLine(queue[index].key, false, false);
     clearTimeout(timer);
     board.destroy();
   };

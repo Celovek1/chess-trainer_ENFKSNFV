@@ -1,6 +1,6 @@
 // Курсы: курс → глава → урок. Здесь же редактор.
 import * as db from '../db.js';
-import { buildSteps } from '../steps.js';
+import { buildSteps, stepDone } from '../steps.js';
 import { gear, openMenu } from '../menu.js';
 import { exportCourse, importCourse } from '../coursefile.js';
 import { allLines, courseLines, countSelect } from '../linestore.js';
@@ -70,9 +70,10 @@ async function importFolder(files, color) {
       let chapter = course.chapters.find((c) => c.title === chapterName);
       if (!chapter) course.chapters.push(chapter = { title: chapterName, lessons: [] });
       let lesson = chapter.lessons.find((l) => l.title === lessonName);
-      if (!lesson) chapter.lessons.push(lesson = { title: lessonName, lines: [], comments: {}, done: 0 });
+      if (!lesson) chapter.lessons.push(lesson = { title: lessonName, lines: [], comments: {}, arrows: {} });
       lesson.lines.push(...added.lines);
       Object.assign(lesson.comments, added.comments);
+      Object.assign(lesson.arrows, added.arrows);
     } catch (error) {
       problems.push(`${lessonName}: ${error.message}`);
     }
@@ -95,7 +96,7 @@ export async function showCourse(screen, isActive, id, setHeader) {
     <div class="head"><span>Курс за ${course.color === 'white' ? 'белых' : 'чёрных'}</span>${gear('data-do="course"')}</div>
     ${course.chapters.map((ch, c) => `<div class="head"><h2>${esc(ch.title)}</h2>${gear(`data-do="chapterMenu" data-i="${c}"`)}</div>
       ${ch.lessons.map((l, n) => item(`lesson/${id}/${c}/${n}`, l.title,
-        `линий: ${l.lines.length} · шагов пройдено: ${l.done} из ${buildSteps(l.lines.length).length}`)).join('')}
+        `линий: ${l.lines.length} · шагов пройдено: ${buildSteps(l.lines.length).filter((s) => stepDone(l, s)).length} из ${buildSteps(l.lines.length).length}`)).join('')}
       ${button('lesson', '+ Урок', '', c)}`).join('')}
     ${button('chapter', '+ Глава', 'primary')}
     <h2>Повторить вперемешку</h2>
@@ -110,7 +111,7 @@ export async function showCourse(screen, isActive, id, setHeader) {
   });
   on(screen, 'lesson', (c) => {
     const title = ask('Название урока');
-    if (title) { course.chapters[c].lessons.push({ title, lines: [], comments: {}, done: 0 }); save(); }
+    if (title) { course.chapters[c].lessons.push({ title, lines: [], comments: {} }); save(); }
   });
   on(screen, 'course', () => openMenu([
     ['Переименовать курс', () => {
@@ -139,16 +140,17 @@ async function readLines(text, warn = (w) => alert(w.slice(0, 10).join('\n'))) {
     import('../../vendor/chess.js'), import('../pgn.js'),
     import('../variations.js'), import('./common.js')]);
   const { lessons, warnings } = buildLessons(text, Chess);
-  const lines = [], comments = {};
+  const lines = [], comments = {}, arrows = {};
   for (const l of lessons) {
     Object.assign(comments, l.comments);
+    Object.assign(arrows, l.arrows);
     for (const line of buildLines(buildGraph(l.positions), key(new Chess(l.startFen)))) {
       lines.push({ start: l.startFen, moves: line.map((s) => s.move.san) });
     }
   }
   if (!lines.length) throw new Error(['В PGN не найдено ни одной линии.', ...warnings].join('\n'));
   if (warnings.length) warn(warnings);
-  return { lines, comments };
+  return { lines, comments, arrows };
 }
 
 export async function showLesson(screen, isActive, id, c, n, setHeader) {
@@ -159,9 +161,10 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
   setHeader(lesson.title, `course/${id}`);
   const save = async () => { await db.saveCourse(course); redraw(); };
   const steps = buildSteps(lesson.lines.length);
+  const now = steps.findIndex((s) => !stepDone(lesson, s));
   screen.innerHTML = `<div class="pad">
     ${steps.map((s, i) => {
-      const state = i < lesson.done ? 'done' : i === lesson.done ? 'now' : 'lock';
+      const state = stepDone(lesson, s) ? 'done' : i === now ? 'now' : 'lock';
       const inner = `<i>${state === 'done' ? '✓' : i + 1}</i><b>${s.title}</b>`;
       return state === 'lock' ? `<div class="step lock">${inner}</div>`
         : `<a class="step ${state}" href="#play/${id}/${c}/${n}/${i}">${inner}</a>`;
@@ -181,6 +184,7 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
       const known = new Set(lesson.lines.map((l) => l.start + l.moves.join()));
       lesson.lines.push(...added.lines.filter((l) => !known.has(l.start + l.moves.join())));
       Object.assign(lesson.comments, added.comments);
+      lesson.arrows = { ...lesson.arrows, ...added.arrows };
       save();
     } catch (error) { alert(error.message); }
   });
@@ -193,10 +197,10 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
     ['Поднять выше', () => {
       if (!i) return;
       lesson.lines.splice(i - 1, 0, ...lesson.lines.splice(i, 1));
-      lesson.done = 0; save();
+      save();
     }],
     ['Удалить линию', () => {
-      if (confirm('Удалить линию?')) { lesson.lines.splice(i, 1); lesson.done = 0; save(); }
+      if (confirm('Удалить линию?')) { lesson.lines.splice(i, 1); save(); }
     }, true]]));
   on(screen, 'lessonMenu', () => openMenu([
     ['Переименовать урок', () => {

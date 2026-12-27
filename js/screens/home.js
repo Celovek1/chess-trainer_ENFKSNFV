@@ -1,6 +1,7 @@
 // Главные вкладки: «Сегодня», «Курсы», список статистики.
 import * as db from '../db.js';
 import { allLines, dueLines, hardLines, dailyStats, practiceLines, learnedLines, countSelect } from '../linestore.js';
+import { buildSteps, stepDone } from '../steps.js';
 import { prefs } from '../prefs.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g,
@@ -42,6 +43,28 @@ export const card = (r, link) => `<a class="btn card" href="#${link}">
     ${r.learned} из ${r.total} позиций</small>
   <progress value="${r.learned}" max="${r.total || 1}"></progress></span></a>`;
 
+// кнопка «Продолжить»: последний открытый незаконченный урок
+function continueLink(courses) {
+  const open = courses.flatMap((course) => course.chapters.flatMap((ch, c) => ch.lessons.map((lesson, n) => {
+    const steps = buildSteps(lesson.lines.length);
+    const i = steps.findIndex((s) => !stepDone(lesson, s));
+    return i < 0 ? null : { lesson, step: steps[i], link: `play/${course.id}/${c}/${n}/${i}` };
+  }))).filter(Boolean).sort((a, b) => (b.lesson.playedAt ?? 0) - (a.lesson.playedAt ?? 0));
+  const next = open[0];
+  return next ? `<a class="btn primary big" href="#${next.link}">Продолжить урок
+    <small>${esc(next.lesson.title)} · ${next.step.title}</small></a>` : '';
+}
+
+const courseCards = (courses, lines) => courses.map((c) => {
+  const all = c.chapters.flatMap((ch) => ch.lessons).flatMap((l) => l.lines);
+  const learned = all.filter((l) => l.learned).length;
+  const own = lines.filter((l) => l.key.startsWith(`c${c.id}|`));
+  return `<a class="btn item" href="#course/${c.id}"><b>${esc(c.name)}</b>
+    <small>изучено ${learned} из ${all.length} линий · к повторению ${dueLines(own).length} ·
+    трудных ${own.filter((l) => l.record?.wrong).length}</small>
+    <progress value="${learned}" max="${all.length || 1}"></progress></a>`;
+}).join('');
+
 const todayTabs = (active) => `<nav class="tabs">
   <a href="#" class="${active ? '' : 'on'}">Обзор</a>
   <a href="#practice" class="${active ? 'on' : ''}">Тренировка</a></nav>`;
@@ -62,16 +85,18 @@ export async function showPractice(screen, isActive) {
 }
 
 export async function showToday(screen, isActive) {
-  const [list, lines, stats] = await Promise.all([loadSummaries(), allLines(), dailyStats()]);
+  const [list, lines, stats, courses] = await Promise.all([loadSummaries(), allLines(), dailyStats(), db.getCourses()]);
   if (!isActive()) return;
   const due = dueLines(lines).length, hard = hardLines(lines).length;
   screen.innerHTML = `${todayTabs(false)}<div class="pad">
     <div class="panel item row2"><div class="item"><b>Дневная цель: ${stats.today} из ${prefs.goal} линий</b>
       <progress value="${Math.min(stats.today, prefs.goal)}" max="${prefs.goal}"></progress></div>
       <div class="streak"><b>${stats.streak}</b><small>дней подряд</small></div></div>
+    ${continueLink(courses)}
     ${due ? `<a class="btn primary big" href="#drill/due">Повторить линий: ${due}</a>`
       : '<p class="panel">Линий к повторению нет. Новые появятся после уроков.</p>'}
     ${hard ? `<a class="btn" href="#drill/hard">Трудные линии: ${hard}</a>` : ''}
+    ${courses.length ? `<h2>Мои курсы</h2>${courseCards(courses, lines)}` : ''}
     <h2>Позиции</h2>
     ${list.filter((r) => r.due).map((r) =>
       `<a class="btn" href="#review/${r.id}">${esc(r.name)}: ${r.due}</a>`).join('')
@@ -82,8 +107,8 @@ export async function showToday(screen, isActive) {
 }
 
 export async function showStatsList(screen, isActive) {
-  const list = await loadSummaries();
+  const [list, lines, courses] = await Promise.all([loadSummaries(), allLines(), db.getCourses()]);
   if (!isActive()) return;
-  screen.innerHTML = `<div class="pad">${list.map((r) => card(r, `stats/${r.id}`)).join('')
-    || '<p>Статистика появится после создания репертуара.</p>'}</div>`;
+  screen.innerHTML = `<div class="pad">${courseCards(courses, lines)}${list.map((r) => card(r, `stats/${r.id}`)).join('')}
+    ${courses.length || list.length ? '' : '<p>Статистика появится после создания курса или репертуара.</p>'}</div>`;
 }
