@@ -65,6 +65,7 @@ const FILES = [
  "js/db.js",
  "js/linestore.js",
  "js/menu.js",
+ "js/pgnexport.js",
  "js/openings.js",
  "js/pgn.js",
  "js/prefs.js",

@@ -80,8 +80,20 @@ export async function showOne(screen, isActive, id, setTitle) {
     <a class="btn primary" href="#review/${id}">Повторить позиции</a>
     <a class="btn" href="#stats/${id}">Статистика</a>
     <a class="btn" href="#build/${id}">Добавить ветки на доске</a>
+    <button class="btn export">Сохранить в PGN (для generate.py)</button>
     <label class="btn">Обновить из PGN<input type="file" accept=".pgn" hidden></label>
     <button class="btn danger">Удалить репертуар</button></div>`;
+
+  screen.querySelector('.export').onclick = async () => {
+    const { repertoireToPgn } = await import('../pgnexport.js');
+    const pgn = repertoireToPgn(repertoire.name, lessons);
+    if (!pgn) return alert('В репертуаре пока нет ходов.');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([pgn], { type: 'application/x-chess-pgn' }));
+    link.download = 'base.pgn'; // это имя ждёт generate.py
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
 
   screen.querySelector('input').onchange = async (e) => {
     try {
