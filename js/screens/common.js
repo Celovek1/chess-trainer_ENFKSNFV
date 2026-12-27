@@ -48,7 +48,7 @@ export function createTrainBoard(screen, color, onMove) {
   });
 
   // hint: { moves, level }; 1 — подсветить фигуру, 2 — ещё и стрелка; silent — без звука хода
-  function show(next, canMove, { moves = [], level = 0, square = true, silent = false, shapes = [] } = {}) {
+  function show(next, canMove, { moves = [], level = 0, square = true, silent = false, shapes = [], badge } = {}) {
     game = next;
     const turn = game.turn() === 'w' ? 'white' : 'black';
     const last = game.history({ verbose: true }).at(-1);
@@ -68,6 +68,14 @@ export function createTrainBoard(screen, color, onMove) {
       movable: { color: canMove ? (canMove === 'any' ? turn : color) : undefined, dests },
     });
     arrows.sync(ground, game.fen());
+    element.querySelector('.badge')?.remove();
+    if (badge?.mark) { // значок оценки в правом верхнем углу клетки
+      let x = badge.square.charCodeAt(0) - 97, y = 8 - Number(badge.square[1]);
+      if (color === 'black') [x, y] = [7 - x, 7 - y];
+      const kind = { '?!': 'soft', '?': 'bad', '??': 'worst' }[badge.mark];
+      element.insertAdjacentHTML('beforeend', `<span class="badge ${kind}"
+        style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%">${badge.mark}</span>`);
+    }
     const colors = { G: 'green', R: 'red', Y: 'yellow', B: 'blue' };
     ground.setAutoShapes([
       ...(level > 1 ? moves.map((m) => ({ orig: m.from, dest: m.to, brush: `h-${prefs.arrow}` })) : []),

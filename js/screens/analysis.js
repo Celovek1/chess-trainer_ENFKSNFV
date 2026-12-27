@@ -22,9 +22,10 @@ export async function showAnalysis(screen, isActive) {
     const position = new Chess(data.start);
     data.moves.slice(0, at).forEach((san) => position.move(san));
     const now = evals[at];
-    board.show(position, false, { shapes: now?.best ? [`B${now.best}`] : [] });
+    board.show(position, false, { shapes: now?.best ? [`B${now.best}`] : [],
+      badge: at ? { square: moves[at - 1].to, mark: marks[at - 1] } : undefined });
     if (now) drawBar($('.evalbar'), now.cp);
-    $('.main').textContent = at ? `${data.moves[at - 1]} ${marks[at - 1] ?? ''}` : 'Начало партии';
+    $('.main').textContent = at ? `${data.moves[at - 1]} ${{ '?!': '— неточность', '?': '— ошибка', '??': '— зевок' }[marks[at - 1]] ?? ''}` : 'Начало партии';
   }
   const go = (n) => { at = Math.max(0, Math.min(n, moves.length)); show(); };
   $('.prev').onclick = () => go(at - 1);
@@ -51,7 +52,7 @@ export async function showAnalysis(screen, isActive) {
       i % 2 ? '' : `${i / 2 + 1}. `}${san}${marks[i]}</button>`).join(' ');
     const own = marks.filter((_, i) => moves[i].color === data.color[0]);
     const count = (mark) => own.filter((m) => m === mark).length;
-    $('.summary').textContent = `Ваши ошибки: грубых ${count('??')}, обычных ${count('?')}, неточностей ${count('?!')}. Синяя стрелка — лучший ход.`;
+    $('.summary').textContent = `Ваши ошибки: зевков ${count('??')}, ошибок ${count('?')}, неточностей ${count('?!')}. Синяя стрелка — лучший ход.`;
     show();
   })().catch((error) => { $('.main').textContent = error.message; });
   return () => board.destroy();

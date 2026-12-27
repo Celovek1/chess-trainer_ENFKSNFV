@@ -141,3 +141,6 @@ textarea { display:block; width:100%; padding:8px; background:var(--panel); colo
 .evalbar i { display:block; height:100%; background:#eee; transition:width .3s; }
 .evalbar b { position:absolute; inset:0; font-size:13px; line-height:20px; text-align:center; color:#fff; text-shadow:0 0 3px #000, 0 0 3px #000; }
 .mv { border:0; background:var(--panel); color:inherit; font:inherit; padding:6px 8px; margin:2px; border-radius:6px; }
+.badge { position:absolute; z-index:5; transform:translate(-75%,-25%); width:22px; height:22px; border-radius:50%;
+  color:#fff; font:700 13px/22px sans-serif; text-align:center; pointer-events:none; box-shadow:0 1px 3px #000a; }
+.badge.soft { background:#4a8fc7; } .badge.bad { background:#d9822b; } .badge.worst { background:#cc3b32; }

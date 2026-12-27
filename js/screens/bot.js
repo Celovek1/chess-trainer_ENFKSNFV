@@ -37,28 +37,57 @@ export async function showBot(screen, isActive) {
 
   function play(color, [skill, depth, random], book, start) {
     screen.innerHTML = `<div class="board"></div><p class="status main"></p><p class="moves"></p>
-      <div class="pad"><button class="btn retry" hidden>Повторить ход бота</button><button class="btn primary end">Закончить и разобрать</button></div>`;
+      <div class="pad"><div class="pair"><button class="btn prev">◀</button><button class="btn next">▶</button></div>
+      <button class="btn takeback">Вернуть ход</button><button class="btn retry" hidden>Повторить ход бота</button><button class="btn primary end">Закончить и разобрать</button></div>`;
     const [status, movesText, retry, end] = ['.main', '.moves', '.retry', '.end'].map((s) => screen.querySelector(s));
     const game = new Chess(start);
     const first = game.fen();
     const mine = () => (game.turn() === 'w' ? 'white' : 'black') === color;
-    let inBook = book.size > 0;
-    board = createTrainBoard(screen, color, (m) => { game.move(m.san); turn(); });
+    const [prev, next, takeback] = ['.prev', '.next', '.takeback'].map((s) => screen.querySelector(s));
+    let view = null; // какой ход сейчас смотрим; null — текущая позиция
+    let id = 0; // отменяет ход бота, если позиция уже изменилась
+    board = createTrainBoard(screen, color, (m) => { game.move(m.san); view = null; turn(); });
+
+    function render() {
+      const total = game.history().length;
+      let position = game;
+      if (view !== null) {
+        position = new Chess(first);
+        game.history().slice(0, view).forEach((san) => position.move(san));
+      }
+      board.show(position, view === null && mine() && !game.isGameOver(), { silent: view !== null });
+      prev.disabled = (view ?? total) === 0;
+      next.disabled = view === null;
+      takeback.disabled = !game.history({ verbose: true }).some((m) => m.color === color[0]);
+    }
+    const go = (step) => {
+      const total = game.history().length;
+      const n = Math.max(0, (view ?? total) + step);
+      view = n >= total ? null : n;
+      render();
+    };
+    prev.onclick = () => go(-1);
+    next.onclick = () => go(1);
+    takeback.onclick = () => {
+      do game.undo(); while (!mine());
+      view = null;
+      turn();
+    };
     end.onclick = () => {
       sessionStorage.setItem('game', JSON.stringify({ start: first, moves: game.history(), color }));
       location.hash = 'analysis';
     };
     async function turn() {
+      const current = ++id;
       movesText.textContent = game.history().join(' ');
       retry.hidden = true;
-      board.show(game, mine() && !game.isGameOver());
+      render();
       if (game.isGameOver()) {
         status.textContent = game.isCheckmate() ? (mine() ? 'Мат. Бот выиграл.' : 'Мат. Вы выиграли!') : 'Ничья.';
         return;
       }
       const known = book.get(key(game));
       const note = !book.size ? '' : known ? ' · по урокам' : ' · ветки закончились';
-      if (inBook && !known) inBook = false;
       status.textContent = (mine() ? 'Ваш ход' : 'Бот думает…') + note;
       if (mine()) return;
       try {
@@ -70,10 +99,11 @@ export async function showBot(screen, isActive) {
           move = { from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] };
         }
         await new Promise((r) => setTimeout(r, 500));
-        if (over) return;
+        if (over || current !== id) return;
         game.move(move);
         turn();
       } catch (error) {
+        if (current !== id) return;
         status.textContent = error.message;
         retry.hidden = false;
         retry.onclick = turn;
