@@ -1,7 +1,7 @@
 // Прохождение одного шага урока.
 import * as db from '../db.js';
 import { buildSteps } from '../steps.js';
-import { recordLine, lineKey } from '../linestore.js';
+import { recordLine, lineKey, shuffle } from '../linestore.js';
 import { play } from '../sound.js';
 import { Chess } from '../../vendor/chess.js';
 import { key, buildGraph, createTrainBoard, sameMove } from './common.js';
@@ -14,7 +14,6 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
   if (!step) return location.replace('#courses');
   setHeader(step.title, `lesson/${id}/${c}/${n}`);
 
-  const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);
   // при изучении каждая линия идёт дважды: с показом, затем самому
   const queue = step.type === 'learn'
     ? step.lines.flatMap((i) => [{ i, show: true }, { i, show: false }])

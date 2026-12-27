@@ -12,16 +12,11 @@ export function exportCourse(course) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-const isCourse = (c) => typeof c?.name === 'string' && ['white', 'black'].includes(c.color)
-  && Array.isArray(c.chapters) && c.chapters.every((ch) => typeof ch.title === 'string'
-  && Array.isArray(ch.lessons) && ch.lessons.every((l) => typeof l.title === 'string'
-  && Array.isArray(l.lines) && l.lines.every((x) => typeof x.start === 'string' && Array.isArray(x.moves))));
-
 // Возвращает id добавленного или обновлённого курса.
 export async function importCourse(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { data = null; }
-  if (data?.app !== 'chess-trainer-course' || !isCourse(data.course)) {
+  if (data?.app !== 'chess-trainer-course' || !db.isCourse(data.course)) {
     throw new Error('Это не файл курса.');
   }
   const { id, ...course } = data.course;

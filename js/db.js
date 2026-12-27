@@ -61,6 +61,16 @@ function deleteByRepertoire(store, id) {
     e.target.result.forEach((key) => store.delete(key));
 }
 
+// Удаляет записи повторения линий, относящиеся к репертуару или курсу.
+function deleteLinesByPrefix(store, prefix) {
+  store.openCursor().onsuccess = (e) => {
+    const cursor = e.target.result;
+    if (!cursor) return;
+    if (String(cursor.key).startsWith(prefix)) cursor.delete();
+    cursor.continue();
+  };
+}
+
 // Создаёт репертуар или заменяет уроки существующего. Прогресс не трогает.
 export function saveRepertoire(repertoire, lessons) {
   return run(['repertoires', 'lessons'], 'readwrite', (tx) => {
@@ -80,11 +90,12 @@ export function saveRepertoire(repertoire, lessons) {
 }
 
 export function deleteRepertoire(id) {
-  return run(['repertoires', 'lessons', 'progress', 'mistakes'], 'readwrite', (tx) => {
+  return run(['repertoires', 'lessons', 'progress', 'mistakes', 'lines'], 'readwrite', (tx) => {
     tx.objectStore('repertoires').delete(id);
     tx.objectStore('progress').delete(progressRange(id));
     deleteByRepertoire(tx.objectStore('lessons'), id);
     deleteByRepertoire(tx.objectStore('mistakes'), id);
+    deleteLinesByPrefix(tx.objectStore('lines'), `r${id}|`);
   });
 }
 
@@ -105,6 +116,14 @@ export const savePrefs = (value) =>
 
 const STORES = ['repertoires', 'lessons', 'progress', 'mistakes', 'settings', 'courses', 'lines'];
 
+const isStringList = (value) => Array.isArray(value) && value.every((s) => typeof s === 'string');
+
+export const isCourse = (c) => typeof c?.name === 'string' && ['white', 'black'].includes(c.color)
+  && Array.isArray(c.chapters) && c.chapters.every((ch) => typeof ch?.title === 'string'
+  && Array.isArray(ch.lessons) && ch.lessons.every((l) => typeof l?.title === 'string'
+  && Array.isArray(l.lines) && l.lines.every((x) => typeof x?.start === 'string'
+  && isStringList(x.moves))));
+
 export async function exportAll() {
   const data = {};
   for (const name of STORES) {
@@ -113,31 +132,72 @@ export async function exportAll() {
   return { app: 'chess-trainer', version: 1, data };
 }
 
-// Заменяет все данные. Если файл испорчен, транзакция отменится целиком.
+// Проверяет резервную копию до замены данных, чтобы не загрузить битый файл.
+function validateBackup(data) {
+  const bad = (what) => { throw new Error(`Файл резервной копии повреждён: ${what}.`); };
+  for (const name of STORES) if (!Array.isArray(data[name])) bad(`раздел «${name}»`);
+  const isObj = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  for (const r of data.repertoires) {
+    if (!isObj(r) || !Number.isFinite(r.id)) bad('репертуар');
+  }
+  for (const l of data.lessons) {
+    if (!isObj(l) || typeof l.startFen !== 'string' || !isObj(l.positions)
+      || !Object.values(l.positions).every(isStringList)) bad('урок');
+  }
+  for (const p of data.progress) {
+    if (!isObj(p) || !Number.isFinite(p.repertoireId) || typeof p.fen !== 'string') bad('прогресс');
+  }
+  for (const m of data.mistakes) {
+    if (!isObj(m) || typeof m.played !== 'string' || !isStringList(m.expected)) bad('ошибки');
+  }
+  for (const s of data.settings) {
+    if (!isObj(s) || typeof s.key !== 'string') bad('настройки');
+  }
+  for (const c of data.courses) if (!isCourse(c)) bad('курс');
+  for (const line of data.lines) {
+    if (!isObj(line) || typeof line.key !== 'string') bad('повторения линий');
+  }
+}
+
+// Заменяет все данные. Если файл испорчен, ничего не записывается.
 export function importAll(backup) {
-  if (backup?.data) { backup.data.courses ??= []; backup.data.lines ??= []; } // копии, сделанные до курсов
-  if (backup?.app !== 'chess-trainer' || !STORES.every((n) => Array.isArray(backup.data?.[n]))) {
+  if (backup?.app !== 'chess-trainer') {
     throw new Error('Это не файл резервной копии тренажёра.');
   }
+  const data = backup.data;
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Это не файл резервной копии тренажёра.');
+  }
+  data.courses ??= []; data.lines ??= []; // копии, сделанные до курсов
+  validateBackup(data);
   return run(STORES, 'readwrite', (tx) => {
     for (const name of STORES) {
       const store = tx.objectStore(name);
       store.clear();
-      backup.data[name].forEach((item) => store.put(item));
+      data[name].forEach((item) => store.put(item));
     }
   });
 }
 
 // дополняет курс, в котором не хватает полей
 function fixCourse(course) {
-  if (!course) return course;
-  course.chapters ??= [];
+  if (!course || typeof course !== 'object') return course;
+  if (typeof course.name !== 'string') course.name = 'Курс';
+  if (course.color !== 'black') course.color = 'white';
+  course.chapters = (Array.isArray(course.chapters) ? course.chapters : [])
+    .filter((ch) => ch && typeof ch === 'object');
   for (const chapter of course.chapters) {
-    chapter.lessons ??= [];
+    if (typeof chapter.title !== 'string') chapter.title = 'Глава';
+    chapter.lessons = (Array.isArray(chapter.lessons) ? chapter.lessons : [])
+      .filter((l) => l && typeof l === 'object');
     for (const lesson of chapter.lessons) {
-      lesson.lines = (lesson.lines ?? []).filter((l) => l.moves && l.start);
-      lesson.comments ??= {};
-      lesson.done ??= 0;
+      if (typeof lesson.title !== 'string') lesson.title = 'Урок';
+      lesson.lines = (Array.isArray(lesson.lines) ? lesson.lines : [])
+        .filter((l) => l && typeof l.start === 'string' && isStringList(l.moves));
+      if (!lesson.comments || typeof lesson.comments !== 'object' || Array.isArray(lesson.comments)) {
+        lesson.comments = {};
+      }
+      if (!Number.isFinite(lesson.done)) lesson.done = 0;
     }
   }
   return course;
@@ -149,7 +209,10 @@ export const getCourse = async (id) =>
 export const saveCourse = (course) =>
   run('courses', 'readwrite', (tx) => tx.objectStore('courses').put(course));
 export const deleteCourse = (id) =>
-  run('courses', 'readwrite', (tx) => tx.objectStore('courses').delete(id));
+  run(['courses', 'lines'], 'readwrite', (tx) => {
+    tx.objectStore('courses').delete(id);
+    deleteLinesByPrefix(tx.objectStore('lines'), `c${id}|`);
+  });
 
 export const getLineRecords = () =>
   run('lines', 'readonly', (tx) => tx.objectStore('lines').getAll());

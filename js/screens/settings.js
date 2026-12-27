@@ -21,10 +21,11 @@ function showMain(screen) {
     <label>Дневная цель, линий<select name="goal">${[5, 10, 20, 30].map((n) =>
       `<option ${prefs.goal === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Токен lichess (для статистики ходов)
-      <input type="password" name="token" value="${getToken()}" autocomplete="off"></label>
+      <input type="password" name="token" autocomplete="off"></label>
     <h2>Данные</h2>
     <button class="btn" data-export>Экспорт в файл</button>
     <label class="btn">Импорт из файла<input type="file" accept=".json" hidden></label></div>`;
+  screen.querySelector('[name=token]').value = getToken();
   screen.querySelectorAll('[type=checkbox]').forEach((box) => {
     box.onchange = () => { setPrefs({ [box.name]: box.checked }); play('move'); };
   });
@@ -38,9 +39,11 @@ function showMain(screen) {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   screen.querySelector('[type=file]').onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // чтобы можно было выбрать тот же файл ещё раз
     if (!confirm('Все текущие данные будут заменены данными из файла. Продолжить?')) return;
     try {
-      await db.importAll(JSON.parse(await e.target.files[0].text()));
+      await db.importAll(JSON.parse(await file.text()));
       await loadPrefs();
       alert('Данные загружены.');
       location.hash = 'repertoires';

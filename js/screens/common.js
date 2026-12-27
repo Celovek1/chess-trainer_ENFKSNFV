@@ -47,8 +47,8 @@ export function createTrainBoard(screen, color, onMove) {
     } } },
   });
 
-  // hint: { moves, level }; 1 — подсветить фигуру, 2 — ещё и стрелка
-  function show(next, canMove, { moves = [], level = 0, square = true } = {}) {
+  // hint: { moves, level }; 1 — подсветить фигуру, 2 — ещё и стрелка; silent — без звука хода
+  function show(next, canMove, { moves = [], level = 0, square = true, silent = false } = {}) {
     game = next;
     const turn = game.turn() === 'w' ? 'white' : 'black';
     const last = game.history({ verbose: true }).at(-1);
@@ -56,7 +56,7 @@ export function createTrainBoard(screen, color, onMove) {
     for (const m of game.moves({ verbose: true })) {
       dests.set(m.from, [...(dests.get(m.from) ?? []), m.to]);
     }
-    if (last && game.fen() !== shownFen) playMove(last.san);
+    if (!silent && last && game.fen() !== shownFen) playMove(last.san);
     shownFen = game.fen();
     ground.set({
       fen: game.fen(),

@@ -63,7 +63,14 @@ export const dueLines = (lines) => lines.filter((l) => l.record && l.record.due 
 export const hardLines = (lines) => lines.filter((l) => l.record?.wrong)
   .sort((a, b) => b.record.wrong - a.record.wrong).slice(0, 15);
 
-export const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
+export const shuffle = (list) => {
+  const result = [...list];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+};
 export const learnedLines = (lines) => lines.filter((l) => l.record || l.passed);
 
 // сначала те, чей срок подошёл, потом ближайшие по сроку

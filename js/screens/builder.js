@@ -47,10 +47,10 @@ export async function showBuilder(screen, isActive, id, setHeader) {
     render();
   }
 
-  async function render() {
+  async function render(silent = false) {
     const history = game.history();
     const fen = game.fen();
-    board.show(game, 'any');
+    board.show(game, 'any', { silent });
     const names = history.map((_, i) => openings.get(history.slice(0, history.length - i).join(' '))?.name);
     nameText.textContent = names.find(Boolean) ?? (history.length ? '' : 'Начальная позиция');
     movesText.textContent = history.join(' ');
@@ -82,16 +82,16 @@ export async function showBuilder(screen, isActive, id, setHeader) {
     const san = e.target.closest('[data-san]')?.dataset.san;
     if (san) play(san);
   };
-  screen.querySelector('.back').onclick = () => { game.undo(); render(); };
-  screen.querySelector('.start').onclick = () => { game.reset(); render(); };
+  screen.querySelector('.back').onclick = () => { game.undo(); render(true); };
+  screen.querySelector('.start').onclick = () => { game.reset(); render(true); };
   remove.onclick = () => {
     const { before, san } = game.undo();
     const fen = key(new Chess(before));
     mine.positions[fen] = mine.positions[fen].filter((s) => s !== san);
     if (!mine.positions[fen].length) delete mine.positions[fen];
     save();
-    render();
+    render(true);
   };
-  render();
+  render(true);
   return () => board.destroy();
 }

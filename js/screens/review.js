@@ -49,12 +49,20 @@ export async function showReview(screen, isActive, repertoireId, setHeader) {
     hinted = false;
     level = 0;
     ready = !before[fen];
+    hintButton.hidden = true;
     lineText.textContent = `${index + 1} из ${queue.length} · ${titles[fen]}`;
     status.textContent = 'Ваш ход';
     const prev = before[fen];
     game = load(prev?.fen ?? fen);
     board.show(game, !prev);
-    if (prev) timer = setTimeout(() => { game.move(prev.san); ready = true; board.show(game, true); }, 500);
+    if (prev) {
+      timer = setTimeout(() => {
+        game.move(prev.san);
+        ready = true;
+        hintButton.hidden = false;
+        board.show(game, true);
+      }, 500);
+    } else hintButton.hidden = false;
   }
 
   function onUserMove(played) {
@@ -71,6 +79,7 @@ export async function showReview(screen, isActive, repertoireId, setHeader) {
       return;
     }
     ready = false;
+    hintButton.hidden = true;
     if (!failed && !hinted) saveAnswer(progress, progress.get(fen), true);
     game.move(played);
     board.show(game, false);
@@ -93,7 +102,7 @@ export async function showReview(screen, isActive, repertoireId, setHeader) {
     status.textContent = prefix + (level === 1 ? 'Ходит подсвеченная фигура.'
       : `Нужно: ${moves.map((m) => m.san).join(' или ')}.`);
   }
-  hintButton.onclick = () => { if (ready) { hinted = true; showHint(); } };
+  hintButton.onclick = () => { if (ready) { hinted = true; showHint(); } else hintButton.hidden = true; };
 
   next();
   return () => { clearTimeout(timer); board.destroy(); };

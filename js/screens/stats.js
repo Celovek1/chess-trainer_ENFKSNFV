@@ -34,7 +34,7 @@ export async function showStats(screen, isActive, repertoireId, setHeader) {
     }
     const accuracy = correct + wrong
       ? `${Math.round((100 * correct) / (correct + wrong))}%` : 'нет ответов';
-    return `<div class="btn item"><b>${esc(lesson.title)}</b><small>точность: ${accuracy}</small></div>`;
+    return `<div class="panel item"><b>${esc(lesson.title)}</b><small>точность: ${accuracy}</small></div>`;
   });
 
   const mine = [...all].map((fen) => progress.get(fen)).filter(Boolean);
@@ -51,7 +51,7 @@ export async function showStats(screen, isActive, repertoireId, setHeader) {
     <h2>Точность по урокам</h2>${rows.join('')}
     <h2>Частые ошибки</h2>
     ${[...top.values()].sort((a, b) => b.count - a.count).slice(0, 5).map((m) =>
-      `<div class="btn item"><b>${esc(m.played)} вместо ${esc(m.expected.join(' / '))} (×${m.count})</b>
+      `<div class="panel item"><b>${esc(m.played)} вместо ${esc(m.expected.join(' / '))} (×${m.count})</b>
        <small>${esc(m.lesson)}: ${esc(paths[m.fen] || 'начальная позиция')}</small></div>`).join('')
       || '<p>Ошибок пока нет.</p>'}</div>`;
 }

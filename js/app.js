@@ -66,7 +66,7 @@ async function route() {
   for (const link of document.querySelectorAll('#tabs a')) {
     link.classList.toggle('on', link.getAttribute('href') === '#' + (page.tab ?? name));
   }
-  back.href = '#' + (page.parent ?? '');
+  back.href = name === 'settings' && args.length ? '#settings' : '#' + (page.parent ?? '');
   screen.innerHTML = '';
   try {
     const result = await page.show(isActive, ...args);

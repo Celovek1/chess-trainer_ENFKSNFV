@@ -5,7 +5,7 @@ export async function loadOpenings() {
   if (index) return index;
   const texts = await Promise.all([...'abcde'].map(async (letter) => {
     const res = await fetch(new URL(`../vendor/openings-${letter}.tsv`, import.meta.url));
-    if (!res.ok) throw new Error('Нет списка дебютов. Перезапустите start.py с интернетом.');
+    if (!res.ok) throw new Error('Нет списка дебютов. Проверьте подключение к интернету и обновите страницу.');
     return res.text();
   }));
   index = new Map();
@@ -23,8 +23,16 @@ export async function loadOpenings() {
   return index;
 }
 
-export const getToken = () => localStorage.getItem('lichessToken') ?? '';
-export const setToken = (t) => localStorage.setItem('lichessToken', t.trim());
+// Свой префикс: localStorage общий для всех проектов на github.io одного аккаунта.
+const TOKEN_KEY = 'chess-trainer:lichessToken';
+const OLD_TOKEN_KEY = 'lichessToken';
+export const getToken = () => localStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(OLD_TOKEN_KEY) ?? '';
+export const setToken = (t) => {
+  const value = t.trim();
+  if (value) localStorage.setItem(TOKEN_KEY, value);
+  else localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(OLD_TOKEN_KEY);
+};
 
 // [{ san, share }] или пустой список, если нет токена
 export async function popularMoves(fen) {

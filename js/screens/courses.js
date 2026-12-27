@@ -167,7 +167,7 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
         : `<a class="step ${state}" href="#play/${id}/${c}/${n}/${i}">${inner}</a>`;
     }).join('') || '<p>Добавьте линии из PGN.</p>'}
     <div class="head"><h2>Линии</h2>${gear('data-do="lessonMenu"')}</div>
-    ${lesson.lines.map((l, i) => `<div class="row2"><div class="btn item"><b>${esc(l.name || `Линия ${i + 1}`)}</b>
+    ${lesson.lines.map((l, i) => `<div class="row2"><div class="panel item"><b>${esc(l.name || `Линия ${i + 1}`)}</b>
       <small>${esc(l.moves.join(' '))}</small></div>${gear(`data-do="line" data-i="${i}"`)}</div>`).join('')}
     <label>Вставьте PGN<textarea rows="4"></textarea></label>
     <label>или выберите файл<input type="file" accept=".pgn"></label>

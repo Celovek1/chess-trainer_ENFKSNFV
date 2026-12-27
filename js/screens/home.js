@@ -66,11 +66,11 @@ export async function showToday(screen, isActive) {
   if (!isActive()) return;
   const due = dueLines(lines).length, hard = hardLines(lines).length;
   screen.innerHTML = `${todayTabs(false)}<div class="pad">
-    <div class="btn item row2"><div class="item"><b>Дневная цель: ${stats.today} из ${prefs.goal} линий</b>
+    <div class="panel item row2"><div class="item"><b>Дневная цель: ${stats.today} из ${prefs.goal} линий</b>
       <progress value="${Math.min(stats.today, prefs.goal)}" max="${prefs.goal}"></progress></div>
       <div class="streak"><b>${stats.streak}</b><small>дней подряд</small></div></div>
     ${due ? `<a class="btn primary big" href="#drill/due">Повторить линий: ${due}</a>`
-      : '<p class="btn">Линий к повторению нет. Новые появятся после уроков.</p>'}
+      : '<p class="panel">Линий к повторению нет. Новые появятся после уроков.</p>'}
     ${hard ? `<a class="btn" href="#drill/hard">Трудные линии: ${hard}</a>` : ''}
     <h2>Позиции</h2>
     ${list.filter((r) => r.due).map((r) =>
@@ -79,11 +79,6 @@ export async function showToday(screen, isActive) {
     <h2>Мои репертуары</h2>
     ${list.map((r) => card(r, `rep/${r.id}`)).join('')
       || '<a class="btn primary" href="#new">Создать репертуар</a>'}</div>`;
-}
-
-export function showCourses(screen) {
-  screen.innerHTML = `<div class="pad"><p class="btn">Курсы с главами и уроками
-    появятся на следующем этапе.</p></div>`;
 }
 
 export async function showStatsList(screen, isActive) {
