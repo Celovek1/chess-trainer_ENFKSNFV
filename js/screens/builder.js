@@ -51,6 +51,9 @@ export async function showBuilder(screen, isActive, id, setHeader) {
   async function render(silent = false) {
     const history = game.history();
     const fen = game.fen();
+    const bar = screen.querySelector('.evalbar');
+    bar.querySelector('i').style.width = '50%';
+    bar.querySelector('b').textContent = '';
     board.show(game, 'any', { silent });
     const names = history.map((_, i) => openings.get(history.slice(0, history.length - i).join(' '))?.name);
     nameText.textContent = names.find(Boolean) ?? (history.length ? '' : 'Начальная позиция');
@@ -74,14 +77,20 @@ export async function showBuilder(screen, isActive, id, setHeader) {
         <small>${known.get(san) ?? ''}</small></button>`).join('');
     };
     draw([]);
-    if (!game.isGameOver()) {
+    if (game.isGameOver()) {
+      if (game.isCheckmate()) drawBar(bar, game.turn() === 'w' ? -10000 : 10000);
+      else bar.querySelector('b').textContent = 'ничья';
+    } else {
       analyse(fen).then(({ best: uci, cp }) => {
         if (!isActive() || game.fen() !== fen) return;
         best = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
-        drawBar(screen.querySelector('.evalbar'), cp);
+        drawBar(bar, cp);
         board.show(game, 'any', { silent: true, shapes: [`B${uci}`] });
         draw(popularNow, noteNow);
-      }).catch((error) => { if (isActive()) screen.querySelector('.evalbar b').textContent = 'нет Stockfish'; console.warn(error); });
+      }).catch((error) => {
+        if (isActive() && game.fen() === fen) bar.querySelector('b').textContent = 'нет Stockfish';
+        console.warn(error);
+      });
     }
     try {
       const popular = await popularMoves(fen);

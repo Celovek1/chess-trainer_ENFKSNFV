@@ -1,12 +1,18 @@
 // Понятное название линии: дебют и ход, которым она отличается от других.
 import { loadOpenings } from './openings.js';
 
+const INITIAL = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+const isInitial = (start) => start.split(' ').slice(0, 4).join(' ') === INITIAL;
+
 export async function lineNames(lines) {
   const openings = await loadOpenings().catch(() => new Map());
   return lines.map((line, i) => {
     if (line.name) return line.name;
+    if (!line.moves.length) return `Линия ${i + 1}`;
     let opening;
-    for (let n = line.moves.length; n && !opening; n--) opening = openings.get(line.moves.slice(0, n).join(' '))?.name;
+    if (isInitial(line.start)) {
+      for (let n = line.moves.length; n && !opening; n--) opening = openings.get(line.moves.slice(0, n).join(' '))?.name;
+    }
     // сколько первых ходов совпадает с самой похожей другой линией
     let same = 0;
     lines.forEach((other, j) => {

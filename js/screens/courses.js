@@ -202,7 +202,7 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
       const name = prompt('Название линии', lesson.lines[i].name ?? '');
       if (name !== null) { lesson.lines[i].name = name.trim(); save(); }
     }],
-    // порядок линий изменился: шаги проходим заново
+    // отметки изучения хранятся в самих линиях и переезжают вместе с ними
     ['Поднять выше', () => {
       if (!i) return;
       lesson.lines.splice(i - 1, 0, ...lesson.lines.splice(i, 1));

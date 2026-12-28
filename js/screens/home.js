@@ -49,7 +49,7 @@ function continueLink(courses) {
   const open = courses.flatMap((course) => course.chapters.flatMap((ch, c) => ch.lessons.map((lesson, n) => {
     const steps = buildSteps(lesson.lines.length);
     const i = steps.findIndex((s) => !stepDone(lesson, s));
-    return i < 0 ? null : { lesson, step: steps[i], link: `play/${course.id}/${c}/${n}/${i}` };
+    return i < 0 || !(lesson.playedAt > 0) ? null : { lesson, step: steps[i], link: `play/${course.id}/${c}/${n}/${i}` };
   }))).filter(Boolean).sort((a, b) => (b.lesson.playedAt ?? 0) - (a.lesson.playedAt ?? 0));
   const next = open[0];
   return next ? `<a class="btn primary big" href="#${next.link}">Продолжить урок

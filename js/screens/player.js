@@ -44,11 +44,14 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     turn();
   }
 
-  let after; // позиция после нужного хода: её комментарий объясняет ход
+  let after, shownFen; // after — позиция после нужного хода; shownFen — чей комментарий сейчас на экране
   const note = screen.querySelector('.note');
-  const explain = (fen) => { comment.textContent = lesson.comments[fen] ?? ''; };
+  const explain = (fen) => {
+    shownFen = fen;
+    comment.textContent = lesson.comments[fen] ?? '';
+  };
   note.onclick = () => {
-    const fen = ply === lesson.lines[queue[index].i].moves.length ? key(game) : after;
+    const fen = shownFen ?? key(game);
     const text = prompt('Комментарий к ходу', lesson.comments[fen] ?? '');
     if (text === null) return;
     lesson.comments[fen] = text.trim();
@@ -58,7 +61,8 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
 
   function turn() {
     const line = lesson.lines[queue[index].i];
-    comment.textContent = queue[index].show ? lesson.comments[key(game)] ?? '' : '';
+    if (queue[index].show) explain(key(game));
+    else { shownFen = null; comment.textContent = ''; }
     note.hidden = !queue[index].show;
     hintButton.hidden = true;
     if (ply === line.moves.length) return endLine();
