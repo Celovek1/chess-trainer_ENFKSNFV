@@ -34,7 +34,7 @@ export async function showStats(screen, isActive, repertoireId, setHeader) {
     }
     const accuracy = correct + wrong
       ? `${Math.round((100 * correct) / (correct + wrong))}%` : 'нет ответов';
-    return `<div class="panel item"><b>${esc(lesson.title)}</b><small>точность: ${accuracy}</small></div>`;
+    return `<div class="drow"><b>${esc(lesson.title)}</b><small>точность: ${accuracy}</small></div>`;
   });
 
   const mine = [...all].map((fen) => progress.get(fen)).filter(Boolean);
@@ -45,13 +45,19 @@ export async function showStats(screen, isActive, repertoireId, setHeader) {
     top.set(id, { ...m, count: (top.get(id)?.count ?? 0) + 1 });
   }
 
+  const topMistakes = [...top.values()].sort((a, b) => b.count - a.count).slice(0, 5);
   screen.innerHTML = `<div class="pad">
-    <p>Выучено позиций: <b>${mine.filter((r) => r.step > 0).length} из ${all.size}</b></p>
-    <p>К повторению сегодня: <b>${mine.filter((r) => r.due <= endOfDay).length}</b></p>
-    <h2>Точность по урокам</h2>${rows.join('')}
+    <div class="stat-pair">
+      <div class="stat"><b>${mine.filter((r) => r.step > 0).length}<small>из ${all.size}</small></b>
+        <span>выучено позиций</span></div>
+      <div class="stat"><b>${mine.filter((r) => r.due <= endOfDay).length}</b>
+        <span>к повторению сегодня</span></div>
+    </div>
+    <h2>Точность по урокам</h2>
+    <div class="rows">${rows.join('')}</div>
     <h2>Частые ошибки</h2>
-    ${[...top.values()].sort((a, b) => b.count - a.count).slice(0, 5).map((m) =>
-      `<div class="panel item"><b>${esc(m.played)} вместо ${esc(m.expected.join(' / '))} (×${m.count})</b>
-       <small>${esc(m.lesson)}: ${esc(paths[m.fen] || 'начальная позиция')}</small></div>`).join('')
-      || '<p>Ошибок пока нет.</p>'}</div>`;
+    ${topMistakes.length ? `<div class="rows">${topMistakes.map((m) =>
+      `<div class="drow"><b>${esc(m.played)} вместо ${esc(m.expected.join(' / '))} (×${m.count})</b>
+       <small>${esc(m.lesson)}: ${esc(paths[m.fen] || 'начальная позиция')}</small></div>`).join('')}</div>`
+      : '<p class="empty">Ошибок пока нет.</p>'}</div>`;
 }

@@ -1,5 +1,6 @@
-// Маленькое меню действий по значку ⚙. items: [[подпись, функция, опасное?]]
-export const gear = (attrs) => `<button class="gear" aria-label="Настроить" ${attrs}>⚙︎</button>`;
+// Маленькое меню действий по значку шестерёнки. items: [[подпись, функция, опасное?]]
+export const gear = (attrs) => `<button class="gear" aria-label="Действия" ${attrs}>
+  <svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></button>`;
 
 export function openMenu(items) {
   const modal = document.createElement('div');

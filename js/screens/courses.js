@@ -4,14 +4,18 @@ import * as db from '../db.js';
 import { buildSteps, stepDone } from '../steps.js';
 import { gear, openMenu } from '../menu.js';
 import { exportCourse, importCourse } from '../coursefile.js';
-import { allLines, courseLines, countSelect } from '../linestore.js';
+import { allLines, courseLines, countSelect, dueLines } from '../linestore.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const icon = (name, cls = '') =>
+  `<svg class="i${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const ask = (text, value = '') => prompt(text, value)?.trim();
 const redraw = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
-const item = (link, title, note) =>
-  `<a class="btn item" href="#${link}"><b>${esc(title)}</b><small>${note}</small></a>`;
+const tones = ['g', 'b', 'a'];
+const initial = (name) => (String(name).trim()[0] ?? '•').toUpperCase();
+const pct = (done, total) => (total ? Math.round((100 * done) / total) : 0);
+const pbar = (p) => `<span class="pbar" aria-hidden="true"><i style="width:${p}%"></i></span>`;
 const on = (screen, action, fn) => screen.querySelectorAll(`[data-do="${action}"]`)
   .forEach((b) => { b.onclick = () => fn(Number(b.dataset.i)); });
 const button = (action, text, extra = '', i = 0) =>
@@ -21,9 +25,12 @@ export async function showCourses(screen, isActive) {
   const courses = await db.getCourses();
   if (!isActive()) return;
   screen.innerHTML = `<div class="pad">
-    ${courses.map((c) => item(`course/${c.id}`, c.name,
-      `за ${c.color === 'white' ? 'белых' : 'чёрных'} · глав: ${c.chapters.length}`)).join('')
-      || '<p>Курсов пока нет.</p>'}
+    ${courses.length ? `<div class="rows">${courses.map((c, i) => `<a class="lrow" href="#course/${c.id}">
+      <i class="lead ${tones[i % tones.length]}" aria-hidden="true">${esc(initial(c.name))}</i>
+      <span class="lbody"><b>${esc(c.name)}</b>
+        <small>за ${c.color === 'white' ? 'белых' : 'чёрных'} · глав: ${c.chapters.length}</small></span>
+      ${icon('chevron-right', 'chev')}</a>`).join('')}</div>`
+      : '<p class="empty">Курсов пока нет.</p>'}
     ${button('white', 'Новый курс за белых', 'primary')}${button('black', 'Новый курс за чёрных')}
     <label class="btn">Добавить курс из файла<input type="file" class="course-file" accept=".json" hidden></label>
     <h2>Загрузить из папки</h2>
@@ -88,21 +95,42 @@ async function importFolder(files, color) {
 
 export async function showCourse(screen, isActive, id, setHeader) {
   const course = await db.getCourse(id);
-  const learned = course ? courseLines(await allLines(), id, Infinity).length : 0;
+  const all = await allLines();
   if (!isActive()) return;
   if (!course) return location.replace('#courses');
   setHeader(course.name, 'courses');
   const save = async () => { await db.saveCourse(course); redraw(); };
+  const learned = courseLines(all, id, Infinity).length;
+  const own = all.filter((l) => l.key.startsWith(`c${id}|`));
+  const total = course.chapters.flatMap((ch) => ch.lessons).flatMap((l) => l.lines).length;
   screen.innerHTML = `<div class="pad">
-    <div class="head"><span>Курс за ${course.color === 'white' ? 'белых' : 'чёрных'}</span>${gear('data-do="course"')}</div>
+    <section class="summary-strip">
+      <div class="ss-top">
+        <div class="ss-title"><span class="overline">Курс за ${course.color === 'white' ? 'белых' : 'чёрных'}</span>
+          <b>${learned} из ${total} линий</b></div>
+        ${gear('data-do="course"')}
+      </div>
+      ${pbar(pct(learned, total))}
+      <div class="ss-meta"><span>к повторению: <b>${dueLines(own).length}</b></span>
+        <span>трудных: <b>${own.filter((l) => l.record?.wrong).length}</b></span></div>
+    </section>
     ${course.chapters.map((ch, c) => `<div class="head"><h2>${esc(ch.title)}</h2>${gear(`data-do="chapterMenu" data-i="${c}"`)}</div>
-      ${ch.lessons.map((l, n) => item(`lesson/${id}/${c}/${n}`, l.title,
-        `линий: ${l.lines.length} · шагов пройдено: ${buildSteps(l.lines.length).filter((s) => stepDone(l, s)).length} из ${buildSteps(l.lines.length).length}`)).join('')}
-      ${button('lesson', '+ Урок', '', c)}`).join('')}
-    ${button('chapter', '+ Глава', 'primary')}
+      ${ch.lessons.length ? `<div class="rows">${ch.lessons.map((l, n) => {
+        const steps = buildSteps(l.lines.length);
+        const passed = steps.filter((s) => stepDone(l, s)).length;
+        const state = steps.length && passed === steps.length ? 'done' : passed ? 'part' : '';
+        return `<a class="lrow" href="#lesson/${id}/${c}/${n}">
+          <i class="lidx ${state}">${state === 'done' ? icon('check') : n + 1}</i>
+          <span class="lbody"><b>${esc(l.title)}</b>
+            <small>линий: ${l.lines.length} · шагов пройдено: ${passed} из ${steps.length}</small>
+            ${pbar(pct(passed, steps.length))}</span>
+          ${icon('chevron-right', 'chev')}</a>`;
+      }).join('')}</div>` : ''}
+      ${button('lesson', '+ Урок', 'dashed', c)}`).join('')}
+    ${button('chapter', '+ Глава')}
     <h2>Повторить вперемешку</h2>
-    ${learned ? `${countSelect(learned)}${button('mix', 'Повторить пройденные линии', 'primary')}`
-      : '<p>Здесь появятся линии после изучения уроков.</p>'}</div>`;
+    ${learned ? `${countSelect(learned)}${button('mix', 'Повторить пройденные линии', 'primary big')}`
+      : '<p class="empty">Здесь появятся линии после изучения уроков.</p>'}</div>`;
   on(screen, 'mix', () => {
     location.hash = `drill/c/${screen.querySelector('.count').value}/${id}`;
   });
@@ -168,10 +196,10 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
   screen.innerHTML = `<div class="pad">
     ${steps.map((s, i) => {
       const state = stepDone(lesson, s) ? 'done' : i === now ? 'now' : 'lock';
-      const inner = `<i>${state === 'done' ? '✓' : i + 1}</i><b>${s.title}</b>`;
+      const inner = `<i>${state === 'done' ? icon('check') : i + 1}</i><b>${s.title}</b>`;
       return state === 'lock' ? `<div class="step lock">${inner}</div>`
         : `<a class="step ${state}" href="#play/${id}/${c}/${n}/${i}">${inner}</a>`;
-    }).join('') || '<p>Добавьте линии из PGN.</p>'}
+    }).join('') || '<p class="empty">Добавьте линии из PGN.</p>'}
     <div class="head"><h2>Линии</h2>${gear('data-do="lessonMenu"')}</div>
     <a class="btn" href="#add/${id}/${c}/${n}">Добавить линию на доске</a>
     <input class="search" placeholder="Поиск: дебют или ход">
@@ -179,7 +207,7 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
       <small>${esc(l.moves.join(' '))}</small></div>${gear(`data-do="line" data-i="${i}"`)}</div>`).join('')}
     <label>Вставьте PGN<textarea rows="4"></textarea></label>
     <label>или выберите файл<input type="file" accept=".pgn"></label>
-    ${button('add', 'Добавить линии', 'primary')}</div>`;
+    ${button('add', 'Добавить линии', 'primary big')}</div>`;
   screen.querySelector('.search').oninput = (e) => {
     const query = e.target.value.trim().toLowerCase();
     for (const row of screen.querySelectorAll('.found')) row.hidden = !row.textContent.toLowerCase().includes(query);

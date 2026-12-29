@@ -4,7 +4,11 @@ import { loadSummaries, card } from './home.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const icon = (name, cls = '') =>
+  `<svg class="i${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const colorName = (c) => (c === 'white' ? 'белые' : 'чёрные');
+const pct = (done, total) => (total ? Math.round((100 * done) / total) : 0);
+const pbar = (p) => `<span class="pbar" aria-hidden="true"><i style="width:${p}%"></i></span>`;
 
 async function readPgn(file) {
   const { Chess } = await import('../../vendor/chess.js');
@@ -25,9 +29,9 @@ export async function showList(screen, isActive) {
   const list = await loadSummaries();
   if (!isActive()) return;
   screen.innerHTML = `<div class="pad">
-    ${list.map((r) => card(r, `rep/${r.id}`)).join('')
-      || '<p>Репертуаров пока нет. Создайте первый из PGN-файла.</p>'}
-    <a class="btn primary" href="#new">Создать</a></div>`;
+    ${list.length ? list.map((r) => card(r, `rep/${r.id}`)).join('')
+      : '<p class="empty">Репертуаров пока нет. Создайте первый из PGN-файла.</p>'}
+    <a class="btn primary big" href="#new">Создать</a></div>`;
 }
 
 export function showNew(screen) {
@@ -39,7 +43,7 @@ export function showNew(screen) {
     <label>PGN-файл (можно без него: соберёте ходами)
       <input name="file" type="file" accept=".pgn"></label>
     <p class="error"></p>
-    <button class="btn primary">Создать репертуар</button></form>`;
+    <button class="btn primary big">Создать репертуар</button></form>`;
   const form = screen.querySelector('form');
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -68,16 +72,20 @@ export async function showOne(screen, isActive, id, setTitle) {
   setTitle(repertoire.name);
   const learned = new Set(progress.filter((p) => p.step > 0).map((p) => p.fen));
   screen.innerHTML = `<div class="pad">
-    <p>Вы играете за: ${colorName(repertoire.color)}</p>
-    ${lessons.map((l) => {
+    <p class="rep-color">Вы играете за: <b>${colorName(repertoire.color)}</b></p>
+    ${lessons.length ? `<div class="rows">${lessons.map((l, n) => {
       const mine = Object.keys(l.positions)
         .filter((fen) => fen.split(' ')[1] === repertoire.color[0]);
       const done = mine.filter((fen) => learned.has(fen)).length;
-      return `<a class="btn item" href="#train/${id}/${l.id}"><b>${esc(l.title)}</b>
-        <small>выучено ${done} из ${mine.length} позиций</small>
-        <progress value="${done}" max="${mine.length || 1}"></progress></a>`;
-    }).join('')}
-    <a class="btn primary" href="#review/${id}">Повторить позиции</a>
+      const complete = mine.length > 0 && done === mine.length;
+      return `<a class="lrow" href="#train/${id}/${l.id}">
+        <i class="lidx ${complete ? 'done' : ''}">${complete ? icon('check') : n + 1}</i>
+        <span class="lbody"><b>${esc(l.title)}</b>
+          <small>выучено ${done} из ${mine.length} позиций</small>
+          ${pbar(pct(done, mine.length))}</span>
+        ${icon('chevron-right', 'chev')}</a>`;
+    }).join('')}</div>` : ''}
+    <a class="btn primary big" href="#review/${id}">Повторить позиции</a>
     <a class="btn" href="#stats/${id}">Статистика</a>
     <a class="btn" href="#build/${id}">Добавить ветки на доске</a>
     <button class="btn export">Сохранить в PGN (для generate.py)</button>
