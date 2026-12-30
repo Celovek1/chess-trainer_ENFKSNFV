@@ -1,4 +1,3 @@
-import { askText } from '../dialog.js';
 // Прохождение одного шага урока.
 import * as db from '../db.js';
 import { showSummary } from '../summary.js';
@@ -28,7 +27,7 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
   screen.innerHTML = `<progress class="total" max="${queue.length}"></progress>
     <p class="status line"></p><div class="board"></div>
     <p class="status main" aria-live="polite"></p><p class="status comment"></p>
-    <div class="pad"><button class="btn note" hidden>Комментарий</button><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button></div>`;
+    <div class="pad"><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button></div>`;
   const [bar, lineText, status, comment, hintButton, next] =
     ['.total', '.line', '.main', '.comment', '.hint', '.next'].map((s) => screen.querySelector(s));
   const board = createTrainBoard(screen, course.color, onMove);
@@ -45,26 +44,13 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     turn();
   }
 
-  let after, shownFen; // after — позиция после нужного хода; shownFen — чей комментарий сейчас на экране
-  const note = screen.querySelector('.note');
-  const explain = (fen) => {
-    shownFen = fen;
-    comment.textContent = lesson.comments[fen] ?? '';
-  };
-  note.onclick = async () => {
-    const fen = shownFen ?? key(game);
-    const text = await askText('Комментарий к ходу', lesson.comments[fen] ?? '', true);
-    if (text === null) return;
-    lesson.comments[fen] = text.trim();
-    db.saveCourse(course);
-    explain(fen);
-  };
+  let after; // позиция после нужного хода
+  const explain = (fen) => { comment.textContent = lesson.comments[fen] ?? ''; };
 
   function turn() {
     const line = lesson.lines[queue[index].i];
     if (queue[index].show) explain(key(game));
-    else { shownFen = null; comment.textContent = ''; }
-    note.hidden = !queue[index].show;
+    else comment.textContent = '';
     hintButton.hidden = true;
     if (ply === line.moves.length) return endLine();
     const probe = new Chess(game.fen());
@@ -74,7 +60,8 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     const mine = (game.turn() === 'w' ? 'white' : 'black') === course.color;
     level = mine && queue[index].show ? 2 : 0;
     hintButton.hidden = !mine || level > 0;
-    status.textContent = !mine ? 'Ходит соперник…' : level ? `Сделайте ход ${san}` : 'Ваш ход';
+    // при показе ход виден по стрелке, отдельная подсказка не нужна
+    status.textContent = queue[index].show ? '' : mine ? 'Ваш ход' : 'Ходит соперник…';
     board.show(game, mine, { moves: [move], level, square: false });
     if (!mine) timer = setTimeout(advance, 900);
   }
@@ -95,7 +82,6 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     clean = false;
     play('error');
     level = Math.min(level + 1, 2);
-    note.hidden = false;
     explain(after);
     board.show(game, true, { moves: [move], level });
     status.textContent = level === 1 ? 'Ошибка. Ходит подсвеченная фигура.' : `Ошибка. Нужен ход ${move.san}.`;
@@ -113,7 +99,6 @@ export async function showPlayer(screen, isActive, id, c, n, stepIndex, setHeade
     const line = lesson.lines[i];
     board.show(game, false, { shapes: lesson.arrows?.[key(game)] ?? [] });
     const last = index === queue.length - 1;
-    note.hidden = false;
     explain(key(game));
     if (!show) {
       if (!clean) bad.push({ i, show: false });

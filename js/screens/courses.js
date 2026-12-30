@@ -98,10 +98,9 @@ export async function showCourse(screen, isActive, id, setHeader) {
     <div class="head"><span class="dim">Курс за ${course.color === 'white' ? 'белых' : 'чёрных'}</span>${gear('data-do="course"', 'Действия с курсом')}</div>
     ${course.chapters.map((ch, c) => `<section><div class="head"><h2>${esc(ch.title)}</h2>${gear(`data-do="chapterMenu" data-i="${c}"`, `Действия с главой ${ch.title}`)}</div><div class="list">
       ${ch.lessons.map((l, n) => {
-        const all = buildSteps(l.lines.length), done = all.filter((s) => stepDone(l, s)).length;
-        return `<div class="row2">${item(`lesson/${id}/${c}/${n}`, l.title,
-          `линий: ${l.lines.length} · шагов пройдено: ${done} из ${all.length}`)}
-          ${gear(`data-do="lessonRow" data-i="${n}" data-c="${c}"`, `Действия с уроком ${l.title}`)}</div>`;
+        const all = buildSteps(l.lines.length);
+        return item(`lesson/${id}/${c}/${n}`, l.title,
+          `линий: ${l.lines.length} · шагов пройдено: ${all.filter((s) => stepDone(l, s)).length} из ${all.length}`);
       }).join('') || '<p class="dim">В главе пока нет уроков.</p>'}
       ${button('lesson', '+ Урок', 'link', c)}</div></section>`).join('')}
     ${course.chapters.length ? '' : '<p>Начните с главы, затем добавьте в неё уроки.</p>'}
@@ -126,9 +125,6 @@ export async function showCourse(screen, isActive, id, setHeader) {
   });
   const order = () => showOrder(screen, course);
   on(screen, 'order', order);
-  screen.querySelectorAll('[data-do="lessonRow"]').forEach((b) => {
-    b.onclick = () => lessonMenu(course, Number(b.dataset.c), Number(b.dataset.i), save);
-  });
   on(screen, 'course', () => openMenu([
     ['Изменить порядок глав и уроков', order],
     [`Сделать курсом за ${course.color === 'white' ? 'чёрных' : 'белых'}`, async () => {
@@ -155,21 +151,6 @@ export async function showCourse(screen, isActive, id, setHeader) {
       const { title, lessons } = course.chapters[c];
       if (await askConfirm('Удалить главу?', `Глава «${title}» будет удалена. Уроков в ней: ${lessons.length}.`)) { course.chapters.splice(c, 1); save(); }
     }, true]], course.chapters[c].title));
-}
-
-function lessonMenu(course, c, n, save) {
-  const lessons = course.chapters[c].lessons, lesson = lessons[n];
-  const others = course.chapters.map((ch, i) => [ch, i]).filter(([, i]) => i !== c);
-  openMenu([
-    ['Переименовать урок', async () => {
-      const title = await ask('Название урока', lesson.title);
-      if (title) { lesson.title = title; save(); }
-    }],
-    ...(others.length ? [['Переместить в другую главу', () => openMenu(others.map(([ch]) =>
-      [esc(ch.title), () => { ch.lessons.push(...lessons.splice(n, 1)); save(); }]), 'В какую главу?')]] : []),
-    ['Удалить урок', async () => {
-      if (await askConfirm('Удалить урок?', `Урок «${lesson.title}» и его линии будут удалены.`)) { lessons.splice(n, 1); save(); }
-    }, true]], lesson.title);
 }
 
 // Режим порядка: прогресс хранится внутри уроков и переезжает вместе с ними.
@@ -281,6 +262,7 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
       const name = await askText('Название линии', lesson.lines[i].name ?? '');
       if (name !== null) { lesson.lines[i].name = name.trim(); save(); }
     }],
+    ['Комментарии к ходам', () => { location.hash = `comment/${id}/${c}/${n}/${i}`; }],
     // отметки изучения хранятся в самих линиях и переезжают вместе с ними
     ['Поднять выше', () => {
       if (!i) return;

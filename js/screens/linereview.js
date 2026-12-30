@@ -1,6 +1,5 @@
-import { askText } from '../dialog.js';
 // Тренировка целых линий: по сроку («due») или трудных («hard»).
-import { allLines, dueLines, hardLines, recordLine, practiceLines, courseLines, setComment } from '../linestore.js';
+import { allLines, dueLines, hardLines, recordLine, practiceLines, courseLines } from '../linestore.js';
 import { showSummary } from '../summary.js';
 import { play } from '../sound.js';
 import { Chess } from '../../vendor/chess.js';
@@ -22,7 +21,7 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
   }
   screen.innerHTML = `<p class="status line"></p><div class="board"></div>
     <p class="status main" aria-live="polite"></p><p class="status comment"></p>
-    <div class="pad"><button class="btn note" hidden>Комментарий</button><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button><a class="btn" href="#${back}">Выйти</a></div>`;
+    <div class="pad"><button class="btn hint">Подсказка</button><button class="btn primary next" hidden></button><a class="btn" href="#${back}">Выйти</a></div>`;
   const [lineText, status, hintButton, next] =
     ['.line', '.main', '.hint', '.next'].map((s) => screen.querySelector(s));
   const source = (line) => line.key.split('|')[0];
@@ -44,25 +43,12 @@ export async function showLineReview(screen, isActive, mode, count, courseId, se
     turn();
   }
 
-  const [comment, note] = ['.comment', '.note'].map((s) => screen.querySelector(s));
-  // позиция, комментарий к которой сейчас уместен
-  let shown;
-  const explain = (fen) => {
-    shown = fen;
-    comment.textContent = queue[index].comments?.[fen] ?? '';
-    note.hidden = !queue[index].comments;
-  };
-  note.onclick = async () => {
-    const text = await askText('Комментарий к ходу', queue[index].comments[shown] ?? '', true);
-    if (text === null) return;
-    await setComment(queue[index], shown, text.trim());
-    explain(shown);
-  };
+  const comment = screen.querySelector('.comment');
+  const explain = (fen) => { comment.textContent = queue[index].comments?.[fen] ?? ''; };
 
   function turn() {
     const line = queue[index];
     comment.textContent = '';
-    note.hidden = true;
     hintButton.hidden = true;
     if (ply === line.moves.length) return endLine();
     const { from, to, promotion, san } = new Chess(game.fen()).move(line.moves[ply]);

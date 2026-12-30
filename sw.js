@@ -96,6 +96,7 @@ const FILES = [
  "js/calendar.js",
  "js/screens/games.js",
  "js/screens/editor.js",
+ "js/screens/comments.js",
  "js/variations.js",
  "vendor/chess.js",
  "vendor/chessground.base.css",

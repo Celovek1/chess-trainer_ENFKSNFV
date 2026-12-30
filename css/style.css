@@ -283,3 +283,7 @@ dialog.setup select { display:block; width:100%; min-height:48px; margin-top:6px
 .arrow:disabled { opacity:.3; cursor:default; }
 .row2 > a.item { flex:1; min-width:0; }
 .list .row2 > a.item { background:none; border-radius:0; } .list > .btn.link { border-radius:0; }
+
+/* комментарий к ходу */
+.status.comment { margin:12px 16px 0; padding:14px 16px; border:1px solid var(--field); border-radius:16px; background:var(--panel); text-align:left; overflow-wrap:anywhere; }
+.status.comment:empty { display:none; }

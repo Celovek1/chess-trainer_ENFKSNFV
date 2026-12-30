@@ -85,14 +85,3 @@ export const courseLines = (lines, id, count) =>
 export const countSelect = (total) => `<label>Количество линий<select class="count">
   ${[5, 10, 20, 30].filter((n) => n < total).map((n) => `<option>${n}</option>`).join('')}
   <option value="${total}">Все (${total})</option></select></label>`;
-
-export async function setComment(line, fen, text) {
-  const course = await db.getCourse(Number(line.key.split('|')[0].slice(1)));
-  for (const lesson of course.chapters.flatMap((ch) => ch.lessons)) {
-    if (lesson.lines.some((l) => l.start === line.start && l.moves.join() === line.moves.join())) {
-      lesson.comments[fen] = text;
-      line.comments[fen] = text;
-    }
-  }
-  await db.saveCourse(course);
-}

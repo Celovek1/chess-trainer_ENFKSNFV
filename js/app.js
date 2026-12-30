@@ -43,6 +43,7 @@ const screens = {
   build: { title: 'Конструктор', show: lazy('builder', 'showBuilder') },
   review: { title: 'Повторения', show: lazy('review', 'showReview') },
   games: { title: 'Разбор партий', show: lazy('games', 'showGames') },
+  comment: { title: 'Комментарии к ходам', show: lazy('comments', 'showComments') },
   add: { title: 'Новая линия', show: lazy('editor', 'showEditor') },
   bot: { title: 'Игра с компьютером', show: lazy('bot', 'showBot') },
   analysis: { title: 'Анализ партии', show: lazy('analysis', 'showAnalysis') },
@@ -66,7 +67,7 @@ async function route() {
   back.hidden = top;
   document.getElementById('gear').hidden = !top;
   // во время тренировки нижнее меню скрыто, чтобы не отвлекать
-  document.getElementById('tabs').hidden = ['train', 'review', 'play', 'drill', 'build', 'add', 'bot', 'analysis'].includes(name);
+  document.getElementById('tabs').hidden = ['train', 'review', 'play', 'drill', 'build', 'add', 'comment', 'bot', 'analysis'].includes(name);
   for (const link of document.querySelectorAll('#tabs a')) {
     link.classList.toggle('on', link.getAttribute('href') === '#' + (page.tab ?? name));
   }
