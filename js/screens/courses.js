@@ -97,10 +97,16 @@ export async function showCourse(screen, isActive, id, setHeader) {
   screen.innerHTML = `<div class="pad">
     <div class="head"><span class="dim">Курс за ${course.color === 'white' ? 'белых' : 'чёрных'}</span>${gear('data-do="course"', 'Действия с курсом')}</div>
     ${course.chapters.map((ch, c) => `<section><div class="head"><h2>${esc(ch.title)}</h2>${gear(`data-do="chapterMenu" data-i="${c}"`, `Действия с главой ${ch.title}`)}</div><div class="list">
-      ${ch.lessons.map((l, n) => item(`lesson/${id}/${c}/${n}`, l.title,
-        `линий: ${l.lines.length} · шагов пройдено: ${buildSteps(l.lines.length).filter((s) => stepDone(l, s)).length} из ${buildSteps(l.lines.length).length}`)).join('')}
+      ${ch.lessons.map((l, n) => {
+        const all = buildSteps(l.lines.length), done = all.filter((s) => stepDone(l, s)).length;
+        return `<div class="row2">${item(`lesson/${id}/${c}/${n}`, l.title,
+          `линий: ${l.lines.length} · шагов пройдено: ${done} из ${all.length}`)}
+          ${gear(`data-do="lessonRow" data-i="${n}" data-c="${c}"`, `Действия с уроком ${l.title}`)}</div>`;
+      }).join('') || '<p class="dim">В главе пока нет уроков.</p>'}
       ${button('lesson', '+ Урок', 'link', c)}</div></section>`).join('')}
+    ${course.chapters.length ? '' : '<p>Начните с главы, затем добавьте в неё уроки.</p>'}
     ${button('chapter', '+ Глава')}
+    ${course.chapters.length ? button('order', 'Изменить порядок') : ''}
     <section class="box"><h2>Повторить вперемешку</h2>
     ${learned ? `${countSelect(learned)}${button('mix', 'Повторить пройденные линии', 'primary')}`
       : '<p>Здесь появятся линии после изучения уроков.</p>'}</section></div>`;
@@ -113,9 +119,23 @@ export async function showCourse(screen, isActive, id, setHeader) {
   });
   on(screen, 'lesson', async (c) => {
     const title = await ask('Название урока');
-    if (title) { course.chapters[c].lessons.push({ title, lines: [], comments: {} }); save(); }
+    if (title) { const n = course.chapters[c].lessons.push({ title, lines: [], comments: {} }) - 1;
+      await db.saveCourse(course);
+      location.hash = `lesson/${id}/${c}/${n}`; // сразу к добавлению линий
+    }
+  });
+  const order = () => showOrder(screen, course);
+  on(screen, 'order', order);
+  screen.querySelectorAll('[data-do="lessonRow"]').forEach((b) => {
+    b.onclick = () => lessonMenu(course, Number(b.dataset.c), Number(b.dataset.i), save);
   });
   on(screen, 'course', () => openMenu([
+    ['Изменить порядок глав и уроков', order],
+    [`Сделать курсом за ${course.color === 'white' ? 'чёрных' : 'белых'}`, async () => {
+      if (!await askConfirm('Сменить цвет курса?', 'Вы будете играть за другую сторону. Отметки об изучении сохранятся.', 'Сменить')) return;
+      course.color = course.color === 'white' ? 'black' : 'white';
+      save();
+    }],
     ['Переименовать курс', async () => {
       const name = await ask('Название курса', course.name);
       if (name) { course.name = name; save(); }
@@ -125,15 +145,70 @@ export async function showCourse(screen, isActive, id, setHeader) {
       if (!await askConfirm('Удалить курс?', `Курс «${course.name}» будет удалён.`)) return;
       await db.deleteCourse(id);
       location.replace('#courses');
-    }, true]]));
+    }, true]], course.name));
   on(screen, 'chapterMenu', (c) => openMenu([
     ['Переименовать главу', async () => {
       const title = await ask('Название главы', course.chapters[c].title);
       if (title) { course.chapters[c].title = title; save(); }
     }],
     ['Удалить главу', async () => {
-      if (await askConfirm('Удалить главу?', 'Глава будет удалена вместе с уроками.')) { course.chapters.splice(c, 1); save(); }
-    }, true]]));
+      const { title, lessons } = course.chapters[c];
+      if (await askConfirm('Удалить главу?', `Глава «${title}» будет удалена. Уроков в ней: ${lessons.length}.`)) { course.chapters.splice(c, 1); save(); }
+    }, true]], course.chapters[c].title));
+}
+
+function lessonMenu(course, c, n, save) {
+  const lessons = course.chapters[c].lessons, lesson = lessons[n];
+  const others = course.chapters.map((ch, i) => [ch, i]).filter(([, i]) => i !== c);
+  openMenu([
+    ['Переименовать урок', async () => {
+      const title = await ask('Название урока', lesson.title);
+      if (title) { lesson.title = title; save(); }
+    }],
+    ...(others.length ? [['Переместить в другую главу', () => openMenu(others.map(([ch]) =>
+      [esc(ch.title), () => { ch.lessons.push(...lessons.splice(n, 1)); save(); }]), 'В какую главу?')]] : []),
+    ['Удалить урок', async () => {
+      if (await askConfirm('Удалить урок?', `Урок «${lesson.title}» и его линии будут удалены.`)) { lessons.splice(n, 1); save(); }
+    }, true]], lesson.title);
+}
+
+// Режим порядка: прогресс хранится внутри уроков и переезжает вместе с ними.
+function showOrder(screen, course) {
+  const arrow = (dir, c, n, name, off) => `<button type="button" class="arrow" data-dir="${dir}" data-c="${c}" data-n="${n}"
+    aria-label="${dir < 0 ? 'Выше' : 'Ниже'}: ${esc(name)}" ${off ? 'disabled' : ''}>${dir < 0 ? '↑' : '↓'}</button>`;
+  const last = course.chapters.length - 1;
+  const row = (tag, c, n, name, first, end) => `<div class="order-row"><${tag}>${esc(name)}</${tag}>
+    ${arrow(-1, c, n, name, first)}${arrow(1, c, n, name, end)}</div>`;
+  const draw = () => {
+    screen.innerHTML = `<div class="pad still"><p class="dim">Стрелки меняют порядок. Крайний урок переходит в соседнюю главу. Изменения сохраняются сразу.</p>
+      ${course.chapters.map((ch, c) => `<section class="box">${row('h2', c, -1, ch.title, !c, c === last)}
+        ${ch.lessons.map((l, n) => row('b', c, n, l.title, !c && !n, c === last && n === ch.lessons.length - 1)).join('')}</section>`).join('')}
+      <button type="button" class="btn primary done">Готово</button></div>`;
+    screen.querySelector('.done').onclick = redraw;
+    screen.querySelectorAll('.arrow').forEach((b) => { b.onclick = () => move(b.dataset); });
+  };
+  const move = async (data) => {
+    const dir = Number(data.dir), chapters = course.chapters;
+    let c = Number(data.c), n = Number(data.n);
+    if (n < 0) {
+      chapters.splice(c + dir, 0, ...chapters.splice(c, 1));
+      c += dir;
+    } else {
+      const [lesson] = chapters[c].lessons.splice(n, 1);
+      n += dir;
+      if (n < 0) { c -= 1; n = chapters[c].lessons.length; }
+      else if (n > chapters[c].lessons.length) { c += 1; n = 0; }
+      chapters[c].lessons.splice(n, 0, lesson);
+    }
+    const y = window.scrollY;
+    draw();
+    window.scrollTo(0, y);
+    // фокус остаётся на передвинутом, чтобы нажимать подряд и с клавиатуры
+    const same = [...screen.querySelectorAll(`.arrow[data-c="${c}"][data-n="${n}"]`)];
+    (same.find((b) => b.dataset.dir === data.dir && !b.disabled) ?? same.find((b) => !b.disabled))?.focus({ preventScroll: true });
+    await db.saveCourse(course).catch(() => alert('Не удалось сохранить порядок.'));
+  };
+  draw();
 }
 
 // разбирает PGN в отдельные линии
@@ -212,9 +287,14 @@ export async function showLesson(screen, isActive, id, c, n, setHeader) {
       lesson.lines.splice(i - 1, 0, ...lesson.lines.splice(i, 1));
       save();
     }],
+    ['Опустить ниже', () => {
+      if (i >= lesson.lines.length - 1) return;
+      lesson.lines.splice(i + 1, 0, ...lesson.lines.splice(i, 1));
+      save();
+    }],
     ['Удалить линию', async () => {
       if (await askConfirm('Удалить линию?', 'Вернуть её не получится.')) { lesson.lines.splice(i, 1); save(); }
-    }, true]]));
+    }, true]], names[i]));
   on(screen, 'lessonMenu', () => openMenu([
     ['Переименовать урок', async () => {
       const title = await ask('Название урока', lesson.title);

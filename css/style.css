@@ -274,3 +274,12 @@ dialog.setup select { display:block; width:100%; min-height:48px; margin-top:6px
 .mv.soft { color:#7cc0f5; font-weight:700; }
 .mv.bad { color:#f5a04a; font-weight:700; }
 .mv.worst { color:#ff7b6e; font-weight:700; }
+
+/* порядок глав и уроков */
+.pad.still > * { animation:none; }
+.order-row { display:flex; align-items:center; gap:8px; min-height:52px; }
+.order-row > b, .order-row > h2 { flex:1; min-width:0; margin:0; overflow-wrap:anywhere; }
+.arrow { flex:none; width:44px; height:44px; border:1px solid var(--field); border-radius:12px; background:var(--raised); color:inherit; font-size:20px; cursor:pointer; }
+.arrow:disabled { opacity:.3; cursor:default; }
+.row2 > a.item { flex:1; min-width:0; }
+.list .row2 > a.item { background:none; border-radius:0; } .list > .btn.link { border-radius:0; }
