@@ -214,9 +214,6 @@ dialog.bottom { margin-bottom:0; width:min(640px, 100%); max-width:100%; border-
 .cg-wrap.promo { justify-content:center; }
 .promo button { flex:1; min-width:0; max-width:80px; }
 .promo piece { margin:auto; max-width:100%; }
-.setup { min-height:calc(100dvh - 60px); justify-content:flex-end; padding:0; }
-.panel-sheet { display:flex; flex-direction:column; gap:16px; background:var(--panel); border-radius:24px 24px 0 0; padding:20px 16px 24px; }
-.close { color:var(--dim); font-size:28px; text-decoration:none; padding:0 10px; }
 .chips { display:flex; gap:4px; border:0; margin:0; padding:0; min-width:0; }
 .chips[hidden] { display:none; }
 .chips legend { font-weight:600; padding:0; margin-bottom:8px; }
@@ -238,8 +235,6 @@ a.btn.card { flex-direction:row; justify-content:flex-start; align-items:center;
   .pad > :nth-child(2) { animation-delay:.04s; }
   .pad > :nth-child(3) { animation-delay:.08s; }
   .pad > :nth-child(n+4) { animation-delay:.12s; }
-  /* нижнее окно настройки выезжает целиком, без подъёма блоков */
-  .pad.setup > * { animation:slide-up .3s ease-out; }
   .summary > .pie { animation:pop .4s ease-out backwards; }
   /* доску не двигаем: chessground запоминает её координаты */
   .board, .status.main:not(:empty) { animation:fade .2s ease-out; }
@@ -250,3 +245,32 @@ a.btn.card { flex-direction:row; justify-content:flex-start; align-items:center;
   .btn, .chips span, .gear, #tabs a { transition:transform .12s, opacity .12s; }
   .btn:active:not(:disabled), .chips label:active span, .gear:active, #tabs a:active { transform:scale(.97); }
 }
+
+/* окно настройки партии */
+.dismiss { position:absolute; top:12px; right:10px; font-size:28px; }
+dialog.setup label { margin:0; }
+dialog.setup select { display:block; width:100%; min-height:48px; margin-top:6px; padding:8px 12px; background:var(--bg); color:inherit; border:1px solid var(--field); border-radius:12px; font:inherit; }
+.lessons { display:flex; flex-direction:column; gap:8px; }
+.tile { display:flex; flex-direction:column; justify-content:center; }
+/* варианты в конструкторе */
+.options { display:flex; flex-direction:column; gap:8px; }
+.options:empty { display:none; }
+.option { border:1px solid var(--field); }
+/* строка ходов и съеденные фигуры */
+.strip { position:relative; display:flex; align-items:center; gap:2px; height:44px; overflow-x:auto; overflow-y:hidden; white-space:nowrap; background:var(--panel); padding:0 8px; scrollbar-width:thin; }
+.strip span { color:var(--dim); margin-left:8px; }
+.strip button { flex:none; min-width:44px; height:40px; border:0; border-radius:8px; background:none; color:inherit; font:inherit; cursor:pointer; }
+.strip button[aria-current] { background:var(--raised); font-weight:700; }
+.game .board { width:min(100%, calc(100dvh - 300px)); }
+.cg-wrap.taken { display:flex; align-items:center; width:min(100%, max(280px, calc(100dvh - 300px))); height:28px; margin:4px auto; padding:0 6px; }
+.cg-wrap.taken piece { position:static; flex:none; width:22px; height:22px; margin-right:-5px; background-size:cover; filter:drop-shadow(0 0 1px #fff9); }
+.cg-wrap.taken b { margin-left:12px; color:var(--dim); font-size:14px; }
+/* ходы партии в разборе: два столбца */
+.sheet-moves { display:grid; grid-template-columns:3em 1fr 1fr; gap:4px; align-items:center; padding:8px 12px; }
+.sheet-moves > * + * { border:0; }
+.sheet-moves span { color:var(--dim); }
+.sheet-moves .mv { min-height:44px; margin:0; padding:6px 10px; text-align:left; background:none; cursor:pointer; }
+.sheet-moves .mv[aria-current] { background:var(--raised); }
+.mv.soft { color:#7cc0f5; font-weight:700; }
+.mv.bad { color:#f5a04a; font-weight:700; }
+.mv.worst { color:#ff7b6e; font-weight:700; }

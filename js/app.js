@@ -45,7 +45,7 @@ const screens = {
   games: { title: 'Разбор партий', show: lazy('games', 'showGames') },
   add: { title: 'Новая линия', show: lazy('editor', 'showEditor') },
   bot: { title: 'Игра с компьютером', show: lazy('bot', 'showBot') },
-  analysis: { title: 'Анализ партии', parent: 'bot', show: lazy('analysis', 'showAnalysis') },
+  analysis: { title: 'Анализ партии', show: lazy('analysis', 'showAnalysis') },
   stats: { title: 'Статистика', tab: 'stats', show: (isActive, id) => (id
     ? lazy('stats', 'showStats')(isActive, id) : lazyHome('showStatsList')(isActive)) },
   settings: { title: 'Настройки', show: async (isActive, tab) => {

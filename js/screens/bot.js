@@ -2,6 +2,8 @@
 import * as db from '../db.js';
 import { Chess } from '../../vendor/chess.js';
 import { analyse } from '../engine.js';
+import { openDialog } from '../dialog.js';
+import { TAKEN, drawTaken } from '../material.js';
 import { key, createTrainBoard, movesByPosition } from './common.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -9,18 +11,19 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const LEVELS = [[0, 1, .4], [0, 2, .2], [2, 3, 0], [5, 4, 0], [8, 6, 0], [12, 8, 0], [16, 11, 0], [20, 14, 0]];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-export async function showBot(screen, isActive) {
+// Окно настройки открывается поверх текущей страницы, партия — на #bot.
+export async function openBotSetup() {
   const courses = await db.getCourses();
-  if (!isActive()) return;
-  screen.innerHTML = `<div class="pad setup"><div class="panel-sheet"><div class="head"><h2>Игра с компьютером</h2><a class="close" href="#" aria-label="Закрыть">×</a></div>
+  const { box } = openDialog('Игра с компьютером', `<button type="button" class="gear dismiss" aria-label="Закрыть">×</button>
     <fieldset class="chips levels"><legend>Уровень бота</legend>${LEVELS.map((_, i) => `<label><input type="radio" name="level" value="${i}" ${i === 2 ? 'checked' : ''}><span>${i + 1}</span></label>`).join('')}</fieldset>
     <label>Дебют<select class="course"><option value="">Свободная игра</option>${courses.map((c, i) =>
       `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></label>
     <div class="lessons"></div>
     <fieldset class="chips colorRow"><legend>Ваш цвет</legend><label><input type="radio" name="color" value="white" checked><span>Белые</span></label><label><input type="radio" name="color" value="black"><span>Чёрные</span></label></fieldset>
-    <button class="btn primary">Начать партию</button></div></div>`;
-  const $ = (s) => screen.querySelector(s);
-  let lessons = [], board, over = false;
+    <button type="button" class="btn primary start">Начать партию</button>`, 'bottom setup');
+  const $ = (s) => box.querySelector(s);
+  let lessons = [];
+  $('.dismiss').onclick = () => box.close();
   $('.course').onchange = () => {
     const course = courses[$('.course').value];
     lessons = course ? course.chapters.flatMap((ch) => ch.lessons) : [];
@@ -28,18 +31,30 @@ export async function showBot(screen, isActive) {
     $('.lessons').innerHTML = lessons.map((l, i) => `<label class="btn toggle">${esc(l.title)}
       <input type="checkbox" value="${i}" checked></label>`).join('');
   };
-  $('.btn.primary').onclick = () => {
+  $('.start').onclick = () => {
     const course = courses[$('.course').value];
-    const lines = [...screen.querySelectorAll('.lessons input:checked')].flatMap((b) => lessons[b.value].lines);
+    const lines = [...box.querySelectorAll('.lessons input:checked')].flatMap((b) => lessons[b.value].lines);
     if (course && !lines.length) return alert('Выберите хотя бы один урок.');
-    play(course?.color ?? $('[name=color]:checked').value, LEVELS[$('[name=level]:checked').value], movesByPosition(lines), lines[0]?.start);
+    sessionStorage.setItem('bot', JSON.stringify({ lines,
+      color: course?.color ?? $('[name=color]:checked').value, level: Number($('[name=level]:checked').value) }));
+    box.close();
+    // из идущей партии адрес не меняется, поэтому перезапускаем экран сами
+    if (location.hash === '#bot') window.dispatchEvent(new HashChangeEvent('hashchange'));
+    else location.hash = 'bot';
   };
+}
+
+export async function showBot(screen, isActive) {
+  const config = JSON.parse(sessionStorage.getItem('bot') ?? 'null');
+  if (!config) return location.replace('#');
+  let board, over = false;
+  play(config.color, LEVELS[config.level], movesByPosition(config.lines), config.lines[0]?.start);
 
   function play(color, [skill, depth, random], book, start) {
-    screen.innerHTML = `<div class="board"></div><p class="status main"></p><p class="moves"></p>
+    screen.innerHTML = `<div class="game"><div class="strip" role="group" aria-label="Ходы партии"></div>${TAKEN('top')}<div class="board"></div>${TAKEN('bottom')}</div><p class="status main"></p>
       <div class="pad"><div class="pair"><button class="btn prev">◀</button><button class="btn next">▶</button></div>
       <button class="btn takeback">Вернуть ход</button><button class="btn retry" hidden>Повторить ход бота</button><button class="btn primary end">Закончить и разобрать</button></div>`;
-    const [status, movesText, retry, end] = ['.main', '.moves', '.retry', '.end'].map((s) => screen.querySelector(s));
+    const [status, strip, retry, end] = ['.main', '.strip', '.retry', '.end'].map((s) => screen.querySelector(s));
     const game = new Chess(start);
     const first = game.fen();
     const mine = () => (game.turn() === 'w' ? 'white' : 'black') === color;
@@ -56,10 +71,29 @@ export async function showBot(screen, isActive) {
         game.history().slice(0, view).forEach((san) => position.move(san));
       }
       board.show(position, view === null && mine() && !game.isGameOver(), { silent: view !== null });
+      drawTaken(screen, position, color);
+      drawStrip(view ?? total);
       prev.disabled = (view ?? total) === 0;
       next.disabled = view === null;
       takeback.disabled = !game.history({ verbose: true }).some((m) => m.color === color[0]);
     }
+    function drawStrip(current) {
+      strip.innerHTML = game.history({ verbose: true }).map((m, i) => {
+        const [, turnOf, , , , number] = m.before.split(' ');
+        const label = turnOf === 'w' ? `<span>${number}.</span>` : i ? '' : `<span>${number}…</span>`;
+        return `${label}<button type="button" data-i="${i + 1}" ${i + 1 === current ? 'aria-current="step"' : ''}>${m.san}</button>`;
+      }).join('');
+      const active = strip.querySelector('[aria-current]');
+      strip.scrollLeft = active ? active.offsetLeft - strip.clientWidth / 2 : 0;
+    }
+    strip.onclick = (e) => {
+      const n = Number(e.target.dataset.i);
+      if (!n) return;
+      view = n >= game.history().length ? null : n;
+      render();
+    };
+    // колесо мыши листает строку вбок
+    strip.onwheel = (e) => { strip.scrollLeft += e.deltaY; e.preventDefault(); };
     const go = (step) => {
       const total = game.history().length;
       const n = Math.max(0, (view ?? total) + step);
@@ -79,7 +113,6 @@ export async function showBot(screen, isActive) {
     };
     async function turn() {
       const current = ++id;
-      movesText.textContent = game.history().join(' ');
       retry.hidden = true;
       render();
       if (game.isGameOver()) {

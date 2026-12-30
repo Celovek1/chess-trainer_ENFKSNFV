@@ -61,6 +61,7 @@ const FILES = [
  "icons/icon-512.png",
  "js/app.js",
  "js/dialog.js",
+ "js/material.js",
  "js/arrows.js",
  "js/coursefile.js",
  "js/db.js",

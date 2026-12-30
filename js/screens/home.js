@@ -101,13 +101,14 @@ export async function showToday(screen, isActive) {
       ${hard ? `<a class="btn link warn" href="#drill/hard">Трудные линии: ${hard}</a>` : ''}</section>
     ${courses.length ? `<section><h2>Мои курсы</h2><div class="list">${courseCards(courses, lines)}</div></section>` : ''}
     <section><h2>Практика</h2><div class="pair">
-      <a class="btn tile" href="#bot"><span aria-hidden="true">♞</span>Играть с компьютером</a>
+      <button type="button" class="btn tile bot"><span aria-hidden="true">♞</span>Играть с компьютером</button>
       <a class="btn tile" href="#games"><span aria-hidden="true">⌕</span>Разобрать мои партии</a></div></section>
     <section><h2>Репертуары и позиции</h2>
     <div class="list">${list.map((r) => card(r, `rep/${r.id}`)).join('')}
     ${reviews.map((r) => `<a class="btn item" href="#review/${r.id}"><b>Повторить позиции: ${r.due}</b><small>${esc(r.name)}</small></a>`).join('')}</div>
     ${list.length ? (reviews.length ? '' : '<p class="dim">Позиций к повторению нет.</p>')
       : '<a class="btn primary" href="#new">Создать репертуар</a>'}</section></div>`;
+  screen.querySelector('.bot').onclick = async () => (await import('./bot.js')).openBotSetup();
 }
 
 export async function showStatsList(screen, isActive) {
