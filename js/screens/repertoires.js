@@ -81,9 +81,28 @@ export async function showOne(screen, isActive, id, setTitle) {
     <a class="btn primary" href="#review/${id}">Повторить позиции</a>
     <a class="btn" href="#stats/${id}">Статистика</a>
     <a class="btn" href="#build/${id}">Добавить ветки на доске</a>
+    <button class="btn from-course">Добавить линии из курса</button>
+    ${lessons.some((l) => l.source) ? '<button class="btn drop-course">Убрать добавленное из курсов</button>' : ''}
     <button class="btn export">Сохранить в PGN (для generate.py)</button>
     <label class="btn">Обновить из PGN<input type="file" accept=".pgn" hidden></label>
     <button class="btn danger">Удалить репертуар</button></div>`;
+
+  const refresh = () => { if (isActive()) showOne(screen, isActive, id, setTitle); };
+  screen.querySelector('.from-course').onclick = async () => {
+    const { addFromCourse } = await import('../fromcourse.js');
+    try {
+      if (await addFromCourse(repertoire, lessons)) refresh();
+    } catch (error) {
+      console.error(error);
+      alert('Не удалось добавить линии.');
+    }
+  };
+  const drop = screen.querySelector('.drop-course');
+  if (drop) drop.onclick = async () => {
+    if (!await askConfirm('Убрать линии из курсов?', 'Уроки, добавленные из курсов, исчезнут из репертуара. Сами курсы не изменятся.', 'Убрать')) return;
+    await db.saveRepertoire(repertoire, lessons.filter((l) => !l.source));
+    refresh();
+  };
 
   screen.querySelector('.export').onclick = async () => {
     const { repertoireToPgn } = await import('../pgnexport.js');
@@ -99,9 +118,9 @@ export async function showOne(screen, isActive, id, setTitle) {
   screen.querySelector('input').onchange = async (e) => {
     try {
       const result = await readPgn(e.target.files[0]);
-      // «Мои ветки» из конструктора при обновлении остаются
+      // «Мои ветки» и уроки из курсов при обновлении остаются
       await db.saveRepertoire(repertoire,
-        [...result.lessons, ...lessons.filter((l) => l.builder)]);
+        [...result.lessons, ...lessons.filter((l) => l.builder || l.source)]);
       report(result);
       if (isActive()) showOne(screen, isActive, id, setTitle);
     } catch (error) {
