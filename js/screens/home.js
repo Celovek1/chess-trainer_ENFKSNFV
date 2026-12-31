@@ -1,6 +1,6 @@
 // Главные вкладки: «Сегодня», «Курсы», список статистики.
 import * as db from '../db.js';
-import { allLines, dueLines, hardLines, dailyStats, practiceLines, learnedLines, countSelect } from '../linestore.js';
+import { allLines, dueLines, hardLines, dailyStats, learnedLines, repertoireLines, countSelect } from '../linestore.js';
 import { buildSteps, stepDone } from '../steps.js';
 import { calendar } from '../calendar.js';
 import { prefs } from '../prefs.js';
@@ -8,15 +8,13 @@ import { prefs } from '../prefs.js';
 const esc = (s) => String(s).replace(/[&<>"]/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-export async function loadSummaries() {
+export async function loadSummaries(lines) {
+  const all = lines ?? await allLines();
   return Promise.all((await db.getRepertoires()).map(async (r) => {
-    const [lessons, records] = await Promise.all([db.getLessons(r.id), db.getProgress(r.id)]);
-    const fens = lessons.flatMap((l) => Object.keys(l.positions));
-    const mine = new Set(fens.filter((f) => f.split(' ')[1] === r.color[0]));
-    const known = records.filter((p) => mine.has(p.fen));
-    return { ...r, total: mine.size,
-      learned: known.filter((p) => p.step > 0).length,
-      due: known.filter((p) => p.due <= Date.now()).length,
+    const own = repertoireLines(all, r.id);
+    const fens = (await db.getLessons(r.id)).flatMap((l) => Object.keys(l.positions));
+    return { ...r, total: own.length,
+      learned: own.filter((l) => l.record?.step > 0).length,
       preview: fens[Math.min(3, fens.length - 1)] };
   }));
 }
@@ -41,7 +39,7 @@ function miniBoard(fen = '8/8/8/8/8/8/8/8', color) {
 export const card = (r, link) => `<a class="btn card" href="#${link}">
   ${miniBoard(r.preview, r.color)}
   <span><b>${esc(r.name)}</b><small>за ${r.color === 'white' ? 'белых' : 'чёрных'} ·
-    ${r.learned} из ${r.total} позиций</small>
+    ${r.learned} из ${r.total} линий</small>
   <progress aria-label="Выучено" value="${r.learned}" max="${r.total || 1}"></progress></span></a>`;
 
 // кнопка «Продолжить»: последний открытый незаконченный урок
@@ -86,10 +84,10 @@ export async function showPractice(screen, isActive) {
 }
 
 export async function showToday(screen, isActive) {
-  const [list, lines, stats, courses] = await Promise.all([loadSummaries(), allLines(), dailyStats(), db.getCourses()]);
+  const [lines, stats, courses] = await Promise.all([allLines(), dailyStats(), db.getCourses()]);
+  const list = await loadSummaries(lines);
   if (!isActive()) return;
   const due = dueLines(lines).length, hard = hardLines(lines).length;
-  const reviews = list.filter((r) => r.due);
   const squares = Array.from({ length: prefs.goal }, (_, i) => `<i class="${i < stats.today ? 'on' : ''}"></i>`).join('');
   screen.innerHTML = `${todayTabs(false)}<div class="pad">
     <section class="box"><div class="head"><div><h2>${stats.today} из ${prefs.goal} линий</h2><small>цель на сегодня</small></div>
@@ -103,16 +101,16 @@ export async function showToday(screen, isActive) {
     <section><h2>Практика</h2><div class="pair">
       <button type="button" class="btn tile bot"><span aria-hidden="true">♞</span>Играть с компьютером</button>
       <a class="btn tile" href="#games"><span aria-hidden="true">⌕</span>Разобрать мои партии</a></div></section>
-    <section><h2>Репертуары и позиции</h2>
+    <section><h2>Репертуары</h2>
     <div class="list">${list.map((r) => card(r, `rep/${r.id}`)).join('')}
-    ${reviews.map((r) => `<a class="btn item" href="#review/${r.id}"><b>Повторить позиции: ${r.due}</b><small>${esc(r.name)}</small></a>`).join('')}</div>
-    ${list.length ? (reviews.length ? '' : '<p class="dim">Позиций к повторению нет.</p>')
-      : '<a class="btn primary" href="#new">Создать репертуар</a>'}</section></div>`;
+    </div>
+    ${list.length ? '' : '<a class="btn primary" href="#new">Создать репертуар</a>'}</section></div>`;
   screen.querySelector('.bot').onclick = async () => (await import('./bot.js')).openBotSetup();
 }
 
 export async function showStatsList(screen, isActive) {
-  const [list, lines, courses] = await Promise.all([loadSummaries(), allLines(), db.getCourses()]);
+  const [lines, courses] = await Promise.all([allLines(), db.getCourses()]);
+  const list = await loadSummaries(lines);
   const history = await calendar(courses);
   if (!isActive()) return;
   screen.innerHTML = `<div class="pad">${history}${courseCards(courses, lines)}${list.map((r) => card(r, `stats/${r.id}`)).join('')}

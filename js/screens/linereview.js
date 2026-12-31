@@ -1,5 +1,5 @@
 // Тренировка целых линий: по сроку («due») или трудных («hard»).
-import { allLines, dueLines, hardLines, recordLine, practiceLines, courseLines } from '../linestore.js';
+import { allLines, dueLines, hardLines, recordLine, practiceLines, courseLines, repertoireLines, shuffle } from '../linestore.js';
 import { showSummary } from '../summary.js';
 import { play } from '../sound.js';
 import { Chess } from '../../vendor/chess.js';
@@ -8,10 +8,11 @@ import { createTrainBoard, sameMove, movesByPosition, key } from './common.js';
 export async function showLineReview(screen, isActive, mode, count, courseId, setHeader) {
   const all = await allLines();
   if (!isActive()) return;
-  const back = { n: 'practice', g: 'games', c: `course/${courseId}` }[mode] ?? '';
+  const back = { n: 'practice', g: 'games', c: `course/${courseId}`, r: `rep/${courseId}` }[mode] ?? '';
   setHeader(mode === 'hard' ? 'Трудные линии' : 'Повторение линий', back);
   let queue = mode === 'n' ? practiceLines(all, Number(count))
     : mode === 'c' ? courseLines(all, courseId, Number(count))
+    : mode === 'r' ? shuffle(repertoireLines(all, courseId).slice(0, Number(count)))
     : mode === 'g' ? all.filter((l) => l.key.startsWith(`c${courseId}|`)
       && movesByPosition([l]).has(sessionStorage.getItem('fen')))
     : (mode === 'hard' ? hardLines : dueLines)(all);

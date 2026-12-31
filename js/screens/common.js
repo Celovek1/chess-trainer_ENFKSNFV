@@ -1,6 +1,5 @@
 // Общее для тренировки урока и интервальных повторений.
 import * as db from '../db.js';
-import { review } from '../srs.js';
 import { prefs } from '../prefs.js';
 import { userArrows } from '../arrows.js';
 import { playMove } from '../sound.js';
@@ -89,13 +88,6 @@ export function createTrainBoard(screen, color, onMove) {
 
 export const sameMove = (a, b) =>
   a.from === b.from && a.to === b.to && a.promotion === b.promotion;
-
-export function saveAnswer(progress, record, isCorrect, mistake) {
-  const updated = review(record, isCorrect);
-  progress.set(updated.fen, updated);
-  db.saveProgress(updated, isCorrect ? null : { ...mistake, time: Date.now() })
-    .catch(() => alert('Не удалось сохранить прогресс.'));
-}
 
 // позиция -> все ходы, которые встречаются в ней в этих линиях
 export function movesByPosition(lines) {

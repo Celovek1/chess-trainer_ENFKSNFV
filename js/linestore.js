@@ -15,9 +15,21 @@ export async function allLines() {
     lines.set(id, { key: id, color, start, moves, title, passed, shapes, comments });
   };
   for (const r of await db.getRepertoires()) {
+    // уроки репертуара объединяются: линии строятся из всех ходов сразу
+    const starts = new Map();
     for (const l of await db.getLessons(r.id)) {
-      buildLines(buildGraph(l.positions), key(new Chess(l.startFen))).forEach((line, i) =>
-        add(`r${r.id}`, r.color, l.startFen, line.map((s) => s.move.san), `${l.title} · линия ${i + 1}`));
+      const group = starts.get(l.startFen) ?? { graph: {}, comments: {}, arrows: {} };
+      buildGraph(l.positions, group.graph);
+      Object.assign(group.comments, l.comments);
+      Object.assign(group.arrows, l.arrows);
+      starts.set(l.startFen, group);
+    }
+    for (const [start, { graph, comments, arrows }] of starts) {
+      const own = buildLines(graph, key(new Chess(start)))
+        .map((line) => ({ start, moves: line.map((s) => s.move.san), end: line.at(-1).move.next }));
+      const names = await lineNames(own);
+      own.forEach((l, i) => add(`r${r.id}`, r.color, start, l.moves, `${r.name} · ${names[i]}`,
+        false, arrows[l.end], comments));
     }
   }
   for (const c of await db.getCourses()) {
@@ -81,6 +93,10 @@ export const practiceLines = (lines, count) => learnedLines(lines)
 
 export const courseLines = (lines, id, count) =>
   shuffle(learnedLines(lines).filter((l) => l.key.startsWith(`c${id}|`))).slice(0, count);
+
+// все линии репертуара: новые и те, чей срок подошёл, идут первыми
+export const repertoireLines = (lines, id) => lines.filter((l) => l.key.startsWith(`r${id}|`))
+  .sort((a, b) => (a.record?.due ?? 0) - (b.record?.due ?? 0));
 
 export const countSelect = (total) => `<label>Количество линий<select class="count">
   ${[5, 10, 20, 30].filter((n) => n < total).map((n) => `<option>${n}</option>`).join('')}

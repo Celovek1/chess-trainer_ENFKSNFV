@@ -35,13 +35,11 @@ const screens = {
   new: { title: 'Новый репертуар', parent: 'repertoires', show: () => showNew(screen) },
   rep: { title: 'Репертуар', parent: 'repertoires',
     show: (isActive, id) => showOne(screen, isActive, Number(id), setHeader) },
-  train: { title: 'Тренировка', show: lazy('training', 'showTraining') },
   drill: { title: 'Повторение линий', show: async (isActive, mode, count, courseId) => {
     const { showLineReview } = await import('./screens/linereview.js');
     if (isActive()) return showLineReview(screen, isActive, mode, count, courseId, setHeader);
   } },
   build: { title: 'Конструктор', show: lazy('builder', 'showBuilder') },
-  review: { title: 'Повторения', show: lazy('review', 'showReview') },
   games: { title: 'Разбор партий', show: lazy('games', 'showGames') },
   comment: { title: 'Комментарии к ходам', show: lazy('comments', 'showComments') },
   add: { title: 'Новая линия', show: lazy('editor', 'showEditor') },
@@ -67,7 +65,7 @@ async function route() {
   back.hidden = top;
   document.getElementById('gear').hidden = !top;
   // во время тренировки нижнее меню скрыто, чтобы не отвлекать
-  document.getElementById('tabs').hidden = ['train', 'review', 'play', 'drill', 'build', 'add', 'comment', 'bot', 'analysis'].includes(name);
+  document.getElementById('tabs').hidden = ['play', 'drill', 'build', 'add', 'comment', 'bot', 'analysis'].includes(name);
   for (const link of document.querySelectorAll('#tabs a')) {
     link.classList.toggle('on', link.getAttribute('href') === '#' + (page.tab ?? name));
   }

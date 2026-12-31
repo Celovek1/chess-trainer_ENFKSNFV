@@ -292,3 +292,4 @@ dialog.setup select { display:block; width:100%; min-height:48px; margin-top:6px
 .toggle span { min-width:0; text-align:left; }
 .toggle small { display:block; color:var(--dim); font-weight:400; }
 dialog.setup .lessons { max-height:40vh; overflow-y:auto; }
+.row2 > p { flex:1; }

@@ -1,5 +1,7 @@
 import * as db from '../db.js';
-import { askConfirm } from '../dialog.js';
+import { askConfirm, openDialog } from '../dialog.js';
+import { gear, openMenu } from '../menu.js';
+import { allLines, repertoireLines, countSelect } from '../linestore.js';
 import { buildLessons } from '../pgn.js';
 import { loadSummaries, card } from './home.js';
 
@@ -16,9 +18,9 @@ async function readPgn(file) {
   return result;
 }
 
-const report = ({ lessons, warnings }) => {
+const report = ({ warnings }) => {
   if (warnings.length) {
-    alert(`Загружено уроков: ${lessons.length}\n\n${warnings.slice(0, 10).join('\n')}`);
+    alert(`Файл загружен, но есть замечания:\n\n${warnings.slice(0, 10).join('\n')}`);
   }
 };
 
@@ -62,33 +64,33 @@ export function showNew(screen) {
 }
 
 export async function showOne(screen, isActive, id, setTitle) {
-  const [repertoire, lessons, progress] = await Promise.all(
-    [db.getRepertoire(id), db.getLessons(id), db.getProgress(id)]);
+  const [repertoire, lessons, all] = await Promise.all(
+    [db.getRepertoire(id), db.getLessons(id), allLines()]);
   if (!isActive()) return;
   if (!repertoire) return location.replace('#repertoires');
   setTitle(repertoire.name);
-  const learned = new Set(progress.filter((p) => p.step > 0).map((p) => p.fen));
+  const lines = repertoireLines(all, id);
+  const learned = lines.filter((l) => l.record?.step > 0).length;
+  const due = lines.filter((l) => l.record && l.record.due <= Date.now()).length;
   screen.innerHTML = `<div class="pad">
-    <p>Вы играете за: ${colorName(repertoire.color)}</p>
-    ${lessons.map((l) => {
-      const mine = Object.keys(l.positions)
-        .filter((fen) => fen.split(' ')[1] === repertoire.color[0]);
-      const done = mine.filter((fen) => learned.has(fen)).length;
-      return `<a class="btn item" href="#train/${id}/${l.id}"><b>${esc(l.title)}</b>
-        <small>выучено ${done} из ${mine.length} позиций</small>
-        <progress value="${done}" max="${mine.length || 1}"></progress></a>`;
-    }).join('')}
-    <a class="btn primary" href="#review/${id}">Повторить позиции</a>
+    <div class="row2"><p>Вы играете за: ${colorName(repertoire.color)}</p>${gear('', 'Настройки репертуара')}</div>
+    <section class="box"><h2>Выучено ${learned} из ${lines.length} линий</h2>
+      <progress aria-label="Выучено" value="${learned}" max="${lines.length || 1}"></progress>
+      ${lines.length ? `<small>К повторению по сроку: ${due}</small><button class="btn primary repeat">Повторить линии</button>`
+        : '<p>Линий пока нет. Добавьте их через настройки ⚙.</p>'}</section>
     <a class="btn" href="#stats/${id}">Статистика</a>
-    <a class="btn" href="#build/${id}">Добавить ветки на доске</a>
-    <button class="btn from-course">Добавить линии из курса</button>
-    ${lessons.some((l) => l.source) ? '<button class="btn drop-course">Убрать добавленное из курсов</button>' : ''}
     <button class="btn export">Сохранить в PGN (для generate.py)</button>
-    <label class="btn">Обновить из PGN<input type="file" accept=".pgn" hidden></label>
-    <button class="btn danger">Удалить репертуар</button></div>`;
+    <label class="btn">Обновить из PGN<input type="file" accept=".pgn" hidden></label></div>`;
 
   const refresh = () => { if (isActive()) showOne(screen, isActive, id, setTitle); };
-  screen.querySelector('.from-course').onclick = async () => {
+  const repeat = screen.querySelector('.repeat');
+  if (repeat) repeat.onclick = async () => {
+    const { box, result } = openDialog('Повторение линий', `${countSelect(lines.length)}
+      <div class="pair"><button type="button" class="btn cancel">Отмена</button><button class="btn primary" value="ok">Начать</button></div>`, 'bottom setup');
+    box.querySelector('.cancel').onclick = () => box.close();
+    if (await result === 'ok') location.hash = `drill/r/${box.querySelector('.count').value}/${id}`;
+  };
+  const fromCourse = async () => {
     const { addFromCourse } = await import('../fromcourse.js');
     try {
       if (await addFromCourse(repertoire, lessons)) refresh();
@@ -97,12 +99,21 @@ export async function showOne(screen, isActive, id, setTitle) {
       alert('Не удалось добавить линии.');
     }
   };
-  const drop = screen.querySelector('.drop-course');
-  if (drop) drop.onclick = async () => {
-    if (!await askConfirm('Убрать линии из курсов?', 'Уроки, добавленные из курсов, исчезнут из репертуара. Сами курсы не изменятся.', 'Убрать')) return;
+  const dropCourse = async () => {
+    if (!await askConfirm('Убрать линии из курсов?', 'Линии, добавленные из курсов, исчезнут из репертуара. Сами курсы не изменятся.', 'Убрать')) return;
     await db.saveRepertoire(repertoire, lessons.filter((l) => !l.source));
     refresh();
   };
+  const remove = async () => {
+    if (!await askConfirm('Удалить репертуар?', `«${repertoire.name}» будет удалён вместе с прогрессом.`)) return;
+    await db.deleteRepertoire(id);
+    location.replace('#repertoires');
+  };
+  screen.querySelector('.gear').onclick = () => openMenu([
+    ['Добавить ветки на доске', () => { location.hash = `build/${id}`; }],
+    ['Добавить линии из курса', fromCourse],
+    ...(lessons.some((l) => l.source) ? [['Убрать добавленное из курсов', dropCourse]] : []),
+    ['Удалить репертуар', remove, true]], 'Настройки репертуара');
 
   screen.querySelector('.export').onclick = async () => {
     const { repertoireToPgn } = await import('../pgnexport.js');
@@ -127,10 +138,5 @@ export async function showOne(screen, isActive, id, setTitle) {
       alert(error.message);
       e.target.value = '';
     }
-  };
-  screen.querySelector('.danger').onclick = async () => {
-    if (!await askConfirm('Удалить репертуар?', `«${repertoire.name}» будет удалён вместе с прогрессом.`)) return;
-    await db.deleteRepertoire(id);
-    location.replace('#repertoires');
   };
 }
