@@ -99,8 +99,11 @@ export async function showCourse(screen, isActive, id, setHeader) {
     ${course.chapters.map((ch, c) => `<section><div class="head"><h2>${esc(ch.title)}</h2>${gear(`data-do="chapterMenu" data-i="${c}"`, `Действия с главой ${ch.title}`)}</div><div class="list">
       ${ch.lessons.map((l, n) => {
         const all = buildSteps(l.lines.length);
-        return item(`lesson/${id}/${c}/${n}`, l.title,
-          `линий: ${l.lines.length} · шагов пройдено: ${all.filter((s) => stepDone(l, s)).length} из ${all.length}`);
+        const done = all.filter((s) => stepDone(l, s)).length;
+        const html = item(`lesson/${id}/${c}/${n}`, l.title,
+          done && done === all.length ? `✓ пройден · линий: ${l.lines.length}`
+            : `линий: ${l.lines.length} · шагов пройдено: ${done} из ${all.length}`);
+        return done && done === all.length ? html.replace('class="', 'class="passed ') : html;
       }).join('') || '<p class="dim">В главе пока нет уроков.</p>'}
       ${button('lesson', '+ Урок', 'link', c)}</div></section>`).join('')}
     ${course.chapters.length ? '' : '<p>Начните с главы, затем добавьте в неё уроки.</p>'}

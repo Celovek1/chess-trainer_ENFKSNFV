@@ -8,9 +8,9 @@ export function buildSteps(count) {
     const fresh = range(i, Math.min(i + 2, count));
     const label = fresh.map((n) => n + 1).join('–');
     steps.push({ type: 'learn', title: `Изучить линии ${label}`, fresh, lines: fresh });
-    // к новым линиям добавляем до двух предыдущих
-    steps.push({ type: 'practice', title: `Закрепить ${label}`, fresh,
-      lines: range(Math.max(0, i - 2), i + fresh.length) });
+    // закрепляем все линии урока, изученные к этому моменту
+    const end = i + fresh.length;
+    steps.push({ type: 'practice', title: `Закрепить ${end > 1 ? `1–${end}` : end}`, fresh, lines: range(0, end) });
   }
   return steps;
 }
